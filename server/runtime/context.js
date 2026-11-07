@@ -1,7 +1,7 @@
 const bytes=value=>Buffer.byteLength(JSON.stringify(value));
-export function contextBudget({contextLength,maxOutputTokens=4096,toolHeadroom=2048}={}){
+export function contextBudget({contextLength,maxOutputTokens=4096,modelMaxOutputTokens,toolHeadroom=2048}={}){
  const limit=Number.isSafeInteger(contextLength)&&contextLength>0?contextLength:null;
- const output=Math.max(1,Math.min(4096,Number.isSafeInteger(maxOutputTokens)&&maxOutputTokens>0?maxOutputTokens:4096,limit?Math.max(1,Math.floor(limit*.5)):4096));
+ const output=Math.max(1,Math.min(65536,Number.isSafeInteger(modelMaxOutputTokens)&&modelMaxOutputTokens>0?modelMaxOutputTokens:65536,Number.isSafeInteger(maxOutputTokens)&&maxOutputTokens>0?maxOutputTokens:4096,limit?Math.max(1,Math.floor(limit*.5)):65536));
  const toolReserve=limit?Math.min(toolHeadroom,Math.max(0,Math.floor(limit*.1))):toolHeadroom;
  const input=limit?Math.max(1,Math.min(Math.floor(limit*.8),limit-output-toolReserve)):125000;
  return {outputTokens:output,toolHeadroomTokens:toolReserve,maxBytes:Math.min(500000,input*4),inputEstimateTokens:input,contextLength:limit,estimator:'UTF-8 bytes / 4 estimate; provider tokenizer may differ'};

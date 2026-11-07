@@ -104,25 +104,10 @@ export function fit(line, width) {
 }
 
 /** The start screen: logo, welcome, tagline, tips. */
-export function headerLines(width) {
-  const logoWidth = Math.max(...LOGO.map((l) => [...l].length));
-  const logo =
-    width >= logoWidth ? LOGO.map((l) => paintGradient(l, logoWidth)) : [bold(paintGradient('APEX', 4))];
-  const p = PALETTE;
-  return [
-    '',
-    ...logo,
-    '',
-    bold(fg(p.purple, 'Welcome to APEX - Agentic Programming EXperience')),
-    '',
-    italic(fg(p.gray, 'Shared projects • Saved context • Your vault')),
-    '',
-    fg(p.text, 'Tips for getting started:'),
-    fg(p.text, '1. Ask questions, edit files, or run commands.'),
-    fg(p.text, '2. Be specific for the best results.'),
-    `${fg(p.text, '3. ')}${bold(fg(p.purple, '/help'))}${fg(p.text, ' for more information.')}`,
-    '',
-  ].map((line) => fit(line, Math.max(1, width)));
+export function headerLines(width,{model='Select a model'}={}) {
+ const logoWidth=Math.max(...LOGO.map(line=>[...line].length));
+ const logo=width>=logoWidth?LOGO.map(line=>paintGradient(line,logoWidth)):[bold(paintGradient('APEX',4))];
+ return [...logo,'',bold(fg(PALETTE.purple,'Welcome to APEX'))+'  '+fg(PALETTE.dim,model),fg(PALETTE.dim,'Ask questions, build projects, or work together.'),fg(PALETTE.dim,'/help commands  |  /model models  |  /room collaboration'),''].map(line=>fit(line,Math.max(1,width)));
 }
 
 /** "✦ Generating thrust... (esc to cancel, 3s)" */
@@ -177,24 +162,10 @@ export function boxLines(inner, width) {
  * Short on room, it drops "(see /help)" first, then shortens the model name,
  * and keeps the left part only as the last resort.
  */
-export function footerLine({ cwd, model, contextLeft, cache, cacheVisible=true }, width) {
-  const home = process.env.USERPROFILE || process.env.HOME;
-  const path = home && cwd.startsWith(home) ? `~${cwd.slice(home.length)}` : cwd;
-  const ctx = (contextLeft != null ? ` (${contextLeft}% context left)` : '')+(cache&&cacheVisible?' · '+cacheLabel(cache):'');
-  const short = String(model).split('/').pop().replace(/:free$/, '');
-  const tries = [
-    [`${fg(PALETTE.gray, path)}  ${fg(PALETTE.salmon, 'no sandbox')} ${fg(PALETTE.dim, '(see /help)')}`, `${model}${ctx}`],
-    [`${fg(PALETTE.gray, path)}  ${fg(PALETTE.salmon, 'no sandbox')}`, `${model}${ctx}`],
-    [`${fg(PALETTE.gray, path)}  ${fg(PALETTE.salmon, 'no sandbox')}`, `${short}${ctx}`],
-    [`${fg(PALETTE.gray, path)}  ${fg(PALETTE.salmon, 'no sandbox')}`, short+(cache&&cacheVisible?' · '+cacheLabel(cache):'')],
-  ];
-  for (const [left, r] of tries) {
-    const right = fg(PALETTE.gray, r);
-    const gap = width - visibleWidth(left) - visibleWidth(right);
-    if (gap >= 3) return `${left}${' '.repeat(gap)}${right}`;
-  }
-  if(cache&&cacheVisible){const status=cacheLabel(cache)+' · '+short,space=width-visibleWidth(status)-3;if(space>=8){const tail=[...path].slice(-(space-1)).join('');return fg(PALETTE.gray,'…'+tail)+'   '+fg(PALETTE.cyan,status);}return fit(fg(PALETTE.cyan,status),Math.max(1,width));}
-  return fit(tries[0][0], Math.max(1, width));
+export function footerLine({cwd='',model='Select a model',executionLabel='no sandbox'},width) {
+ const right=String(model).split('/').pop().replace(/:free$/,'');const space=Math.max(0,width-visibleWidth(right)-2);
+ if(space<8)return fit(fg(PALETTE.gray,right),Math.max(1,width));
+ const left=fit(cwd+'  '+executionLabel,space);return fg(PALETTE.dim,left)+' '.repeat(Math.max(2,width-visibleWidth(left)-visibleWidth(right)))+fg(PALETTE.gray,right);
 }
 
 export function completionLine(title,frame,width){const steps=['·     ·',' ·   · ','  · ·  ','   ✦   ','  ✧ ✧  ',' ✦   ✦ ','✓'];return fit(fg(PALETTE.purple,steps[Math.min(frame,6)])+' '+fg(PALETTE.cyan,title),Math.max(1,width));}

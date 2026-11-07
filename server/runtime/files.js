@@ -7,22 +7,32 @@ import {privatePath,digest} from '../safe-content.js';
 const modelPrivate=relative=>privatePath(relative)&&!/^\.apex\/teams\/[a-f0-9-]{36}\/TASKS\.md$/i.test(relative.replaceAll('\\','/'));
 
 export async function readBoundedFile(file,maxBytes){
- const handle=await open(file,'r');try{if((await handle.stat()).size>maxBytes)throw Error(`File exceeds ${maxBytes} byte read limit`);const buffer=Buffer.alloc(maxBytes+1);let size=0;while(size<buffer.length){const {bytesRead}=await handle.read(buffer,size,buffer.length-size,size);if(!bytesRead)break;size+=bytesRead;}if(size>maxBytes)throw Error(`File exceeds ${maxBytes} byte read limit`);return buffer.subarray(0,size);}finally{await handle.close();}
+ const handle=await open(file,'r');try{const info=await handle.stat();if(!info.isFile()||info.nlink>1)throw Object.assign(Error('Model file access excludes hard-linked or non-regular files'),{code:'APEX_UNSAFE_FILE'});if(info.size>maxBytes)throw Error(`File exceeds ${maxBytes} byte read limit`);const buffer=Buffer.alloc(maxBytes+1);let size=0;while(size<buffer.length){const {bytesRead}=await handle.read(buffer,size,buffer.length-size,size);if(!bytesRead)break;size+=bytesRead;}if(size>maxBytes)throw Error(`File exceeds ${maxBytes} byte read limit`);return buffer.subarray(0,size);}finally{await handle.close();}
 }
 
 export async function scopedPath(root, target='.', { write=false,allowPrivate=false }={}) {
   const base=await realpath(root), resolved=path.resolve(base,target);
   const inside=p=>p===base||p.startsWith(base+path.sep);
-  if (!inside(resolved)) throw Error('Path escapes the project root');
+  if (!inside(resolved)) throw Error('Path escapes the project root. Use project-relative paths; inspect list_files with path "." before choosing a file.');
   let current=resolved,canonical;
   while (true) {
-    try { const actual=await realpath(current); if(!inside(actual))throw Error('Symlink escapes the project root');canonical=path.join(actual,path.relative(current,resolved));if(!inside(canonical))throw Error('Path escapes the project root');break; }
+    try { const actual=await realpath(current); if(!inside(actual))throw Error('Symlink escapes the project root');canonical=path.join(actual,path.relative(current,resolved));if(!inside(canonical))throw Error('Path escapes the project root. Use project-relative paths; inspect list_files with path "." before choosing a file.');break; }
     catch(e) { if(e.code!=='ENOENT'||!write)throw e;const parent=path.dirname(current);if(parent===current)throw e;current=parent; }
   }
   if (!write && !allowPrivate && (modelPrivate(path.relative(base,resolved))||modelPrivate(path.relative(base,canonical)))) throw Error('Sensitive files are not available to model tools');
   return canonical;
 }
-export async function fileRead(root,target){const p=await scopedPath(root,target);if((await stat(p)).size>200000)throw Error('File exceeds 200KB tool limit');return readFile(p,'utf8');}
+export async function fileRead(root,target){const p=await scopedPath(root,target);if((await stat(p)).size>200000)throw Error('File exceeds 200KB tool limit');return (await readBoundedFile(p,200000)).toString('utf8');}
+export async function fileReadSnapshot(root,target){
+ const p=await scopedPath(root,target),data=await readBoundedFile(p,200000);
+ if(data.includes(0))throw Error('Choose UTF-8 text');
+ let content;try{content=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch{throw Error('Choose UTF-8 text');}
+ const result={path:target,content,sourceSHA256:digest(data),bytes:data.length,truncated:false};
+ // Keep the complete structured result inside the runtime's 60k tool envelope,
+ // including JSON escaping. The hash always describes the full original bytes.
+ while(JSON.stringify(result).length>50000){result.content=result.content.slice(0,Math.floor(result.content.length*.75));result.truncated=true;result.readMore='Use read_range for omitted source; sourceSHA256 is the full-file hash.';}
+ return result;
+}
 export async function fileList(root,target='.',options) {
  const p=await scopedPath(root,target),rows=(await readdir(p,{withFileTypes:true})).filter(x=>!x.isSymbolicLink()&&!modelPrivate(path.relative(root,path.join(p,x.name)))).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>({name:x.name,directory:x.isDirectory()}));
  if(options===undefined)return rows.slice(0,200);
@@ -35,7 +45,17 @@ export async function fileReadRange(root,target,{startLine=1,endLine=startLine+1
  const lines=text.split(/\r\n|\n|\r/),chosen=lines.slice(startLine-1,endLine),content=chosen.join('\n').slice(0,maxChars),actualEnd=chosen.length?startLine+content.split('\n').length-1:startLine-1;
  return {path:target,startLine,endLine:actualEnd,totalLines:lines.length,content,sourceSHA256:digest(data),citation:target+':'+startLine,bytes:data.length,truncated:chosen.join('\n').length>maxChars||endLine<lines.length,lineEndingsNormalized:true};
 }
-export async function fileWrite(root,target,content){if(typeof content!=='string'||Buffer.byteLength(content)>200000)throw Error('Write exceeds 200KB limit');const p=await scopedPath(root,target,{write:true});await mkdir(path.dirname(p),{recursive:true});await writeFile(p,content,'utf8');return {written:target,bytes:Buffer.byteLength(content)};}
+export async function fileWrite(root,target,content,{preserveExistingTests=false,allowPrivate=false}={}){
+ if(typeof content!=='string'||Buffer.byteLength(content)>200000)throw Error('Write exceeds 200KB limit');
+ if(!allowPrivate&&privatePath(target))throw Error('Sensitive file cannot be written');
+ const p=await scopedPath(root,target,{write:true}),relative=path.relative(await realpath(root),p);
+ if(!allowPrivate&&privatePath(relative))throw Error('Sensitive canonical file cannot be written');
+ let before=null;try{before=await readBoundedFile(p,2000000);}catch(error){if(error.code!=='ENOENT')throw error;}
+ const testFile=/(^|[\\/])(?:tests?|__tests__)[\\/]|\.(?:test|spec)\.[^\\/]+$/i.test(relative);
+ if(before!==null&&preserveExistingTests&&testFile)throw Object.assign(Error('Existing test file preserved. Use read_file and patch_file with its sourceSHA256 to update it, retaining imports and existing cases.'),{code:'TEST_OVERWRITE_BLOCKED'});
+ await filePatch(root,target,{expectedHash:before===null?null:digest(before),content},{allowPrivate});
+ return {written:target,bytes:Buffer.byteLength(content)};
+}
 export function withinOwnership(target,scopes){if(!scopes?.length)return true;const normal=v=>{const n=path.posix.normalize(v.replaceAll('\\','/')).replace(/^\.\//,'');return process.platform==='win32'?n.toLowerCase():n;};const t=normal(target);if(t.startsWith('../')||path.isAbsolute(t))return false;return scopes.some(s=>t===normal(s)||t.startsWith(normal(s).replace(/\/$/,'')+'/'));}
 
 export async function assertOwnership(root,target,scopes){
@@ -48,21 +68,30 @@ export async function assertOwnership(root,target,scopes){
 // Capture the old inode before replacement. An intervening editor version is
 // retained, and exclusive link creation never overwrites a newly created path.
 // The retained backup also preserves writes from editors holding the old inode.
-export async function filePatch(root,target,{expectedHash,replacements,content}={}, {scopes}={}){
- if(expectedHash!==null&&!/^[a-f0-9]{64}$/.test(expectedHash||''))throw Error('Supply the exact source SHA256, or null to create a new file');
- const base=await realpath(root);if(privatePath(target))throw Error('Sensitive file cannot be patched');await assertOwnership(root,target,scopes);const p=await scopedPath(root,target,{write:true});if(privatePath(path.relative(base,p)))throw Error('Sensitive canonical file cannot be patched');
+export async function filePatch(root,target,{expectedHash,replacements,content}={}, {scopes,allowPrivate=false}={}){
+ if(expectedHash!==null&&!/^[a-f0-9]{64}$/.test(expectedHash||''))throw Object.assign(Error('Supply the exact source SHA256, or null to create a new file'),{code:'SOURCE_HASH_REQUIRED',recovery:'Read this file with read_file or read_range and copy its sourceSHA256 into expectedHash. No edit was made. Do not guess the hash or overwrite to bypass this check.'});
+ const base=await realpath(root);if(!allowPrivate&&privatePath(target))throw Error('Sensitive file cannot be patched');await assertOwnership(root,target,scopes);const p=await scopedPath(root,target,{write:true});if(!allowPrivate&&privatePath(path.relative(base,p)))throw Error('Sensitive canonical file cannot be patched');
  const lockFolder=await scopedPath(base,'.apex/file-locks',{write:true});await mkdir(lockFolder,{recursive:true});const lockPath=path.join(lockFolder,digest(p)+'.lock');let lock;
  try{lock=await open(lockPath,'wx',0o600);await lock.writeFile(JSON.stringify({pid:process.pid,path:target,createdAt:new Date().toISOString()}));}catch(e){if(lock){await lock.close().catch(()=>{});await unlink(lockPath).catch(()=>{});}if(e.code==='EEXIST')throw Error('Another or interrupted patch owns this file; inspect its saved lock before recovery');throw e;}
  let temp,backup,captured=false;
  try{
   let before=null;try{if((await stat(p)).size>2000000)throw Error('File exceeds 2MB patch limit');before=await readBoundedFile(p,2000000);}catch(e){if(e.code!=='ENOENT')throw e;}
-  if((before===null?null:digest(before))!==expectedHash)throw Error('Source changed since read; no patch applied');
+  if((before===null?null:digest(before))!==expectedHash)throw Object.assign(Error('Source changed or the expected hash is incorrect; no patch applied. Re-read this file and copy its sourceSHA256 before reconsidering the edit.'),{code:'SOURCE_HASH_MISMATCH',recovery:'Read the current file with read_file or read_range, inspect the current content, and use its exact sourceSHA256. Do not overwrite or reuse a guessed hash.'});
   if(before?.includes(0))throw Error('Patch only UTF-8 text');let oldText='';try{if(before)oldText=new TextDecoder('utf-8',{fatal:true}).decode(before);}catch{throw Error('Patch only UTF-8 text');}
   let after;
   if(content!==undefined){if(typeof content!=='string'||Buffer.byteLength(content)>200000)throw Error('New content exceeds 200KB');if(replacements!==undefined)throw Error('Choose content or replacements');after=content;}
   else{
    if(before===null)throw Error('Creating a file requires content and expectedHash:null');if(!Array.isArray(replacements)||replacements.length<1||replacements.length>20)throw Error('Choose 1-20 exact replacements');after=oldText;
-   for(const r of replacements){if(!r||typeof r.oldText!=='string'||!r.oldText||typeof r.newText!=='string'||Buffer.byteLength(r.oldText)+Buffer.byteLength(r.newText)>200000)throw Error('Invalid bounded replacement');const first=after.indexOf(r.oldText);if(first<0||after.indexOf(r.oldText,first+1)>=0)throw Error('Replacement must match exactly once; include more source context');after=after.slice(0,first)+r.newText+after.slice(first+r.oldText.length);}
+   for(const r of replacements){
+     if(!r||typeof r.oldText!=='string'||!r.oldText||typeof r.newText!=='string'||Buffer.byteLength(r.oldText)+Buffer.byteLength(r.newText)>200000)throw Error('Invalid bounded replacement');
+     if(r.expectedOccurrences!==undefined){
+      if(!Number.isSafeInteger(r.expectedOccurrences)||r.expectedOccurrences<1||r.expectedOccurrences>10000)throw Error('Expected occurrences must be an integer from 1 to 10000');
+      let count=0,at=0;while((at=after.indexOf(r.oldText,at))>=0){count++;if(count>r.expectedOccurrences)break;at+=r.oldText.length;}
+      if(count!==r.expectedOccurrences)throw Error('Literal occurrence count changed; no patch applied. Re-read and count exact non-overlapping matches.');
+      if(Buffer.byteLength(after)+count*(Buffer.byteLength(r.newText)-Buffer.byteLength(r.oldText))>2000000)throw Error('Patched file exceeds 2MB');
+      after=after.split(r.oldText).join(r.newText);
+     }else{const first=after.indexOf(r.oldText);if(first<0||after.indexOf(r.oldText,first+1)>=0)throw Error('Replacement must match exactly once; include more source context');after=after.slice(0,first)+r.newText+after.slice(first+r.oldText.length);}
+    }
   }
   const next=Buffer.from(after);if(next.length>2000000)throw Error('Patched file exceeds 2MB');if(before?.equals(next))return {path:target,changed:false,sourceSHA256:expectedHash};
   await mkdir(path.dirname(p),{recursive:true});temp=path.join(path.dirname(p),'.'+path.basename(p)+'.apex-patch-'+randomUUID()+'.tmp');await writeFile(temp,next,{flag:'wx',mode:before?(await stat(p)).mode:0o600});

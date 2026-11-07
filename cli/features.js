@@ -52,9 +52,9 @@ Persistent work and collaboration:
 
  /eval <JSON>                   {file,expected,jobId,trainingCandidate}; selected chat
 
- /room create URL              Hidden hub owner token; create and connect a group
+ /room create [URL]            Guided room setup; optional direct hub URL
 
- /room join                    Hidden invitation prompt
+ /room join                    Guided invitation setup; paste privately
 
  /room invite [member|viewer]  Display a private single-use invitation after warning
 
@@ -93,7 +93,7 @@ export function featureCommands(c){const ledger=jobs(c.store),rooms=c.rooms||roo
 
  async function command(name,rest){const p=c.project(),s=c.session(),[action,arg]=split(rest);
 
-  if(name==='/board'){const rows=await c.store.records('jobs',{projectId:p.id}),summaries=await Promise.all(rows.slice(-12).map(j=>ledger.summary(j.id))),agents=await c.store.listAgents(p.id),events=await c.store.records('events',{projectId:p.id});const context=(await c.store.getProject(p.id)).contextMode||'private';output(['APEX workspace · '+p.name,'Context '+context.toUpperCase()+' · approvals '+(c.pendingApprovals?.()||0)+' · tool evidence '+events.filter(e=>e.type==='tool_evidence').length+' · reviews '+events.filter(e=>e.type==='team_review').length,'','JOBS',...(summaries.length?summaries.map(j=>j.id.slice(0,8)+'  '+j.status+'  '+j.goal.slice(0,70)+'\n  '+j.model+' · billed $'+j.billedUSD.toFixed(4)+' · held $'+j.heldUSD.toFixed(4)+' · budget $'+j.maxUSD.toFixed(4)):['No saved jobs. Create one with /job new {goal,model,maxUSD}.']),'','AGENTS',...(agents.length?agents.map(a=>a.name+' · '+a.status+' · '+a.model+'\n  '+(a.branch||'')+' · '+a.scope.join(', ')):['No active team. /team proposes isolated workers.'])].join('\n'));return true;}
+  if(name==='/board'){const rows=await c.store.records('jobs',{projectId:p.id}),summaries=await Promise.all(rows.slice(-12).map(j=>ledger.summary(j.id))),agents=await git.reconcileTeamIntegration(c.store,p.id),events=await c.store.records('events',{projectId:p.id});const context=(await c.store.getProject(p.id)).contextMode||'private';output(['APEX workspace · '+p.name,'Context '+context.toUpperCase()+' · approvals '+(c.pendingApprovals?.()||0)+' · tool evidence '+events.filter(e=>e.type==='tool_evidence').length+' · reviews '+events.filter(e=>e.type==='team_review').length,'','JOBS',...(summaries.length?summaries.map(j=>j.id.slice(0,8)+'  '+j.status+'  '+j.goal.slice(0,70)+'\n  '+j.model+' · billed $'+j.billedUSD.toFixed(4)+' · held $'+j.heldUSD.toFixed(4)+' · budget '+(j.maxUSD===null?'No limit':'$'+j.maxUSD.toFixed(4))):['No saved jobs. Create one with /job new {goal,model,maxUSD}.']),'','AGENTS',...(agents.length?agents.map(a=>a.name+' · '+a.status+' · '+a.model+'\n  '+(a.branch||'')+' · '+a.scope.join(', ')):['No active team. /team proposes isolated workers.'])].join('\n'));return true;}
 
   if(name==='/job'){if(action==='new'){const input=JSON.parse(arg);if(input.maxUSD===undefined)throw Error('Specify maxUSD explicitly');output(await ledger.create({...input,projectId:p.id,sessionId:s.id,model:input.model||c.model(),mode:input.mode||'plan'}));}else if(action==='show')output(await ledger.summary(arg));else if(action==='start'){const job=await ledger.summary(arg);if(job.projectId!==p.id)throw Error('Select the job project first');if(job.mode==='build')writeGuard();output(await startWorker(c.store.home,arg));}else if(action==='cancel')output(await ledger.cancel(arg));else if(action==='resume')output(await ledger.resume(arg));else if(action==='reconcile'){const [id,cost]=split(arg);output(await ledger.reconcile(id,Number(cost)));}else output(await c.store.records('jobs',{projectId:p.id}));return true;}
 
@@ -107,7 +107,7 @@ export function featureCommands(c){const ledger=jobs(c.store),rooms=c.rooms||roo
 
   if(name==='/rewind'){writeGuard();output(await git.restoreCheckpoint(c.store,p.id,rest));return true;}
 
-  if(name==='/integrate'){writeGuard();const agent=(await c.store.listAgents(p.id)).find(a=>a.branch===rest);if(!agent||agent.status!=='review_pending')throw Error('Choose a reviewed agent branch from /agents');output(await git.integrateBranch(p.path,rest));return true;}
+  if(name==='/integrate'){writeGuard();const agent=(await c.store.listAgents(p.id)).find(a=>a.branch===rest);if(!agent||agent.status!=='review_pending')throw Error('Choose a reviewed agent branch from /agents');const result=await git.integrateBranch(p.path,rest);if(result.integrated)await git.reconcileTeamIntegration(c.store,p.id);output(result);return true;}
 
   if(name==='/context'){if(rest==='inspect'){const rows=await c.store.records('events',{projectId:p.id,type:'context_projection'});output(rows.filter(e=>e.data.sessionId===c.session().id&&!e.data.agentId).at(-1)?.data||{notice:'No model context projection recorded for this chat yet.'});}else if(rest)output(await rooms.setContext(p.id,rest));else output((await c.store.getProject(p.id)).contextMode||'private');return true;}
 

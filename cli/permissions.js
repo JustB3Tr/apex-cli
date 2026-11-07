@@ -3,10 +3,11 @@ import {realpath} from 'node:fs/promises';
 import {scopedPath} from '../server/runtime/files.js';
 import {privatePath} from '../server/safe-content.js';
 
-export const PERMISSIONS=['ask','auto','read-only'];
+export const PERMISSIONS=['ask','auto','read-only','bypass'];
 // Auto is a deterministic local policy. Model claims and shell output cannot grant permission.
 export async function autoPermission({tool,args,root,mode,permissions}){
  if(mode==='plan'||permissions==='read-only')return {decision:'deny',reason:'Read-only mode'};
+ if(permissions==='bypass')return {decision:'allow',reason:'User-selected bypass permissions; runtime boundaries still apply'};
  if(permissions!=='auto')return {decision:'ask',reason:'Ask permissions'};
  if(tool==='run_shell'&&args?.executionProfile?.mode==='docker')return {decision:'ask',reason:'Explicit approval for isolated process execution'};
  if(tool==='run_shell'&&typeof args?.command==='string'&&(process.platform==='win32'?['pwd','Get-Location','Get-Date']:['pwd']).includes(args.command.trim()))return {decision:'allow',reason:'Literal location/time inspection command'};
@@ -26,7 +27,7 @@ export function commandCatalog(help){
  for(const line of help.split('\n')){
   const match=line.match(/^\s*(\/[a-z][\w-]*)(.*)$/i);if(!match)continue;
   // Include compact aliases such as /plan /build, but not slash paths in descriptions.
-  const commands=[match[1],...(match[2].match(/^\s+(\/[a-z][\w-]*)\b/i)?.slice(1)||[])];
+  const commands=[match[1],...(match[2].match(/^\s+(?:\|\s*)?(\/[a-z][\w-]*)\b/i)?.slice(1)||[])];
   for(const command of commands)if(!seen.has(command)){seen.add(command);out.push({command,description:match[2].trim().replace(/\s+/g,' ')});}
  }
  return out.sort((a,b)=>a.command.localeCompare(b.command));

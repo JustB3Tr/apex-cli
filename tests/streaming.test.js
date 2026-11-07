@@ -16,6 +16,16 @@ async function fixture(work,run){
 async function send(res,frames,{split=false}={}){const body=Buffer.from(frames.join(''));if(split){for(let i=0;i<body.length;i+=3){if(res.destroyed)break;res.write(body.subarray(i,i+3));await tick();}}else res.write(body);res.end();}
 const reply=(provider,native)=>assistantReply(responsePayload(provider,native));
 
+test('native length and repeated terminal frames preserve truncation and billing evidence',async()=>{
+ for(const choices of [
+  [{index:0,delta:{},finish_reason:'tool_calls',native_finish_reason:'length'}],
+  [{index:0,delta:{},finish_reason:'length'},{index:0,delta:{},finish_reason:'tool_calls'}]
+ ])await fixture(res=>send(res,[frame(chat({tool_calls:[{index:0,id:'x',function:{name:'write_file',arguments:'{"path":'}}]})),...choices.map(c=>frame({choices:[c]})),frame({choices:[],usage:{prompt_tokens:30,completion_tokens:4096,cost:0.001}}),frame('[DONE]')]),async(url,count)=>{
+  await assert.rejects(async()=>readModelResponse(await fetch(url)),error=>{assert.equal(error.category,'truncated');assert.equal(error.usage.completion_tokens,4096);assert.equal(error.usage.cost,0.001);return true;});
+  assert.equal(count(),1);
+ });
+});
+
 test('real HTTP SSE emits UTF-8 text before completion, assembles parallel calls, and preserves final-only usage',async()=>{
  let streamed;const visible=new Promise(resolve=>streamed=resolve);let gate;const release=new Promise(resolve=>gate=resolve);
  await fixture(async res=>{await sendPrefix();await release;res.end(frame({choices:[],usage:{prompt_tokens:11,completion_tokens:9,cost:0}})+frame('[DONE]'));

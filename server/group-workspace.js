@@ -2,11 +2,11 @@ import path from 'node:path';
 import {readFile,writeFile,mkdir,open} from 'node:fs/promises';
 import {randomUUID,createHash} from 'node:crypto';
 import {changedFiles,git,repoHead} from './git-project.js';
-import {scopedPath,withinOwnership,assertOwnership} from './runtime/files.js';
+import {scopedPath,withinOwnership,assertOwnership,readBoundedFile} from './runtime/files.js';
 import {digest,scrub,privatePath} from './safe-content.js';
 
 const allowed=p=>typeof p==='string'&&p.length<300&&!p.startsWith('/')&&!/[\\:*?]/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..')&&!privatePath(p);
-async function bytes(root,file){try{await assertOwnership(root,file,[file]);const resolved=await scopedPath(root,file,{write:true});if(privatePath(path.relative(root,resolved)))throw Error('Sensitive canonical path');const b=await readFile(resolved);if(b.length>50000||b.includes(0)||Buffer.from(b.toString('utf8')).compare(b))throw Error('Share only UTF-8 text files under 50KB');return b;}catch(e){if(e.code==='ENOENT')return null;throw e;}}
+async function bytes(root,file){try{await assertOwnership(root,file,[file]);const resolved=await scopedPath(root,file,{write:true});if(privatePath(path.relative(root,resolved)))throw Error('Sensitive canonical path');const b=await readBoundedFile(resolved,50000);if(b.length>50000||b.includes(0)||Buffer.from(b.toString('utf8')).compare(b))throw Error('Share only UTF-8 text files under 50KB');return b;}catch(e){if(e.code==='ENOENT')return null;throw e;}}
 export async function workspaceSnapshot(config){
  if(config?.mode!=='build'||!config.workspace)throw Error('Enable a scoped Build agent first');
  const {path:root,baseCommit}=config.workspace,files=await changedFiles(root),entries=[];

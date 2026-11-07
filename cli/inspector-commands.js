@@ -1,5 +1,5 @@
 import {taskIntelligence,recommendModels} from '../server/task-intelligence.js';
-import {privatePath} from '../server/safe-content.js';
+import {executionMenu} from './execution-menu.js';
 
 export const INSPECTOR_HELP=`
  /workbench                  Task, context, evidence and diagnostics menus
@@ -14,18 +14,7 @@ export const INSPECTOR_HELP=`
 const item=(value,label,description='')=>({value,label,description});
 export function inspectorCommands(c){
  const api=taskIntelligence(c.store),show=value=>c.print(typeof value==='string'?value:JSON.stringify(value,null,2));
- async function isolation(){
-  const settings=await c.store.readSettings(),current=settings.executionProfiles?.[c.project().id]||{mode:'host'};
-  if(!c.ui){show(current);return;}
-  const mode=await c.ui.dialog({title:'Command execution',description:'Current: '+current.mode+'. Commands still require approval. Docker needs an already-installed immutable Linux image.',items:[item('inspect','Inspect current profile'),item('host','Host terminal','No OS confinement; approved commands can access this user account'),item('docker','Confined selected-file copy','No network or credentials. Keep outputs for review; never overwrite host source.')]});if(!mode)return;if(mode==='inspect'){show(current);return;}
-  let profile={mode};if(mode==='docker'){
-   const image=await c.ui.dialog({title:'Installed image SHA-256',description:'sha256: followed by 64 hexadecimal characters. APEX will not download it.',input:true});if(image===null)return;if(!/^sha256:[a-f0-9]{64}$/.test(image.trim()))throw Error('Use an exact installed image SHA-256');
-   const value=await c.ui.dialog({title:'Public files or folders to copy',description:'Comma-separated literal project paths. No private state, symlinks, credentials or host mounts.',input:true});if(value===null)return;
-   const files=value.split(',').map(v=>v.trim()).filter(Boolean);if(!files.length||files.length>40||files.some(f=>privatePath(f)||/^[\/]|[\\:*?\x00-\x1f]/.test(f)||f.split('/').some(p=>!p||p==='.'||p==='..')))throw Error('Choose 1-40 literal public project paths');profile={mode,image:image.trim(),files,timeoutMs:30000};
-  }
-  if(await c.ui.dialog({title:'Save this project execution profile?',description:JSON.stringify(profile)+'\nNo command runs now. Isolated outputs stay in local evidence for review.',items:[item(false,'Cancel'),item(true,'Save exact profile')]})!==true)return;
-  await c.store.transaction(state=>{state.settings.executionProfiles||={};state.settings.executionProfiles[c.project().id]=profile;});show(profile);
- }
+ async function isolation(){if(!c.ui){show((await c.store.readSettings()).executionProfiles?.[c.project().id]||{mode:'host'});return;}await executionMenu(c);}
  async function brief(){
   const rows=await api.list(c.project().id);if(!c.ui){show(rows);return;}
   const id=await c.ui.dialog({title:'Durable task brief',description:'Human-owned task guidance survives history trimming and model switches. It never grants permissions.',items:[item('new','Create task brief'),...rows.map(t=>item(t.id,t.objective.slice(0,70),t.status+' · v'+t.version+' · '+t.visibility))]});if(!id)return;

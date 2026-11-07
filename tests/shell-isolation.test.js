@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,writeFile,readFile,rm,symlink} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,rm,symlink,link} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {executeRuntimeShell} from '../server/runtime/shell.js';
@@ -67,4 +67,8 @@ test('untrusted workspace archives cannot traverse out, alias Windows devices or
  for(const name of ['../../escaped.txt','/absolute.txt','C:/absolute.txt','src/CON','src/main.js:stream','src/trailing.']){const docker=dockerFixture({archive:tarArchive([{name,content:'must not escape'}])}),result=await executeRuntimeShell({projectPath,command:'fixture',environment,profile:{mode:'docker',image,files:['src'],artifactsRoot},run:docker.run});assert.match(result.artifacts.error,/Unsafe archive path/);assert.equal(result.changes,null);assert.equal(result.artifacts.partial,true);assert.equal(result.cleanup,'removed owned container');assert.ok((await readFile(result.artifacts.archive)).length>0);}
  await assert.rejects(()=>readFile(path.join(root,'escaped.txt')),/ENOENT/);
  const docker=dockerFixture({archive:tarArchive([{name:'link',type:'2',target:'../../outside'},{name:'hard',type:'1',target:'../../outside'},{name:'good.txt',content:'safe'}])}),result=await executeRuntimeShell({projectPath,command:'fixture',environment,profile:{mode:'docker',image,files:['src'],artifactsRoot},run:docker.run});assert.equal(result.artifacts.partial,false);assert.equal(await readFile(path.join(result.artifacts.after,'good.txt'),'utf8'),'safe');await assert.rejects(()=>readFile(path.join(result.artifacts.after,'link')),/ENOENT/);assert.equal(result.changes.find(c=>c.file==='link').after.extracted,false);assert.equal(result.changes.find(c=>c.file==='hard').after.type,'hardlink');
+}));
+
+test('Docker staging rejects hard-linked private aliases before container creation',()=>fixture(async({projectPath,artifactsRoot})=>{
+ await link(path.join(projectPath,'src','.env'),path.join(projectPath,'src','alias.txt'));const docker=dockerFixture();const result=await executeRuntimeShell({projectPath,command:'echo safe',environment,profile:{mode:'docker',image,files:['src'],artifactsRoot},run:docker.run});assert.match(result.error,/Hard-linked/);assert.ok(!docker.calls.some(c=>c.args[0]==='create'));
 }));

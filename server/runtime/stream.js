@@ -10,7 +10,7 @@ function append(target,key,value){if(value===undefined)return;if(typeof value!==
 function argumentsObject(value){if(typeof value!=='string'||Buffer.byteLength(value)>MAX_ARGUMENT_BYTES)throw invalid('invalid tool arguments');let parsed;try{parsed=JSON.parse(value);}catch{throw invalid('incomplete or malformed tool arguments');}if(!object(parsed))throw invalid('tool arguments must be a JSON object');return parsed;}
 function checked(data,provider){
  const completion=completionDiagnostics(provider,data);
- if(completion.status!=='complete')throw responseFailure(completion,{usage:data.usage||data.usageMetadata});
+ if(completion.status!=='complete'){const error=responseFailure(completion,{usage:data.usage||data.usageMetadata});error.completeResponse=true;error.partialResponse=data;if(data.error?.message)error.message+='; provider detail: '+String(data.error.message).slice(0,300);throw error;}
  const reply=assistantReply(responsePayload(provider,data));
  for(const call of reply.tool_calls||[])argumentsObject(call.function.arguments);
  return data;
@@ -47,13 +47,13 @@ async function consumeSSE(response,{signal,maxBytes,maxEventBytes,onEvent}){
 }
 
 function chatAdapter(text){
- let ended=false,finished=false,usage=null,id,model;const message={role:'assistant',content:''},calls=new Map();let finishReason=null;
+ let ended=false,finished=false,usage=null,id,model,providerError;const message={role:'assistant',content:''},calls=new Map();let finishReason=null,nativeFinishReason=null;
  return {
   get usage(){return usage;},
   async event(name,data){
    if(data==='[DONE]'){ended=true;return;}
    if(ended)throw invalid('data after stream completion');
-   const value=JSON.parse(data);if(value.error)throw responseFailure({status:'failed',reason:'provider_error'});
+   const value=JSON.parse(data);if(value.error)providerError=value.error;
    if(value.usage!==undefined&&value.usage!==null){if(!object(value.usage))throw invalid('invalid usage');usage={...(usage||{}),...value.usage};}
    id=value.id||id;model=value.model||model;
    if(value.choices===undefined)return;if(!Array.isArray(value.choices))throw invalid('invalid choices');
@@ -69,10 +69,11 @@ function chatAdapter(text){
      if(!Array.isArray(delta.tool_calls))throw invalid('invalid tool call delta');
      for(const deltaCall of delta.tool_calls){const n=index(deltaCall.index);let call=calls.get(n);if(!call){call={id:'',type:'function',function:{name:'',arguments:''}};calls.set(n,call);}if(deltaCall.type!==undefined&&deltaCall.type!=='function')throw invalid('unsupported tool call type');append(call,'id',deltaCall.id);append(call.function,'name',deltaCall.function?.name);append(call.function,'arguments',deltaCall.function?.arguments);}
     }
-    if(choice.finish_reason!==undefined&&choice.finish_reason!==null){finishReason=choice.finish_reason;finished=true;}
+    if(choice.native_finish_reason!==undefined&&choice.native_finish_reason!==null&&nativeFinishReason!=='length')nativeFinishReason=choice.native_finish_reason;
+    if(choice.finish_reason!==undefined&&choice.finish_reason!==null){if(finishReason!=='length')finishReason=choice.finish_reason;finished=true;}
    }
   },
-  finish(){if(!finished)throw invalid('connection ended without a finish reason');if(calls.size)message.tool_calls=[...calls].sort(([a],[b])=>a-b).map(([,call])=>call);return {id,model,choices:[{index:0,message,finish_reason:finishReason}],usage};}
+  finish(){if(!finished)throw invalid('connection ended without a finish reason');if(calls.size)message.tool_calls=[...calls].sort(([a],[b])=>a-b).map(([,call])=>call);return {id,model,...(providerError?{error:providerError}:{}),choices:[{index:0,message,finish_reason:finishReason,native_finish_reason:nativeFinishReason}],usage};}
  };
 }
 
@@ -157,7 +158,7 @@ function googleAdapter(text){
 export async function readModelResponse(response,{provider={},onText,signal,maxBytes=MAX_BYTES,maxEventBytes=MAX_EVENT_BYTES}={}){
  if(typeof provider==='string')provider={protocol:provider};
  if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>16*1024*1024||!Number.isSafeInteger(maxEventBytes)||maxEventBytes<1||maxEventBytes>maxBytes)throw Error('Invalid model response byte limits');
- if(!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream'))return boundedJSON(response,{maxBytes});
+ if(!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')){const data=await boundedJSON(response,{maxBytes});if(completionDiagnostics(provider,data).status!=='complete')checked(data,provider);return data;}
  let partialText='',adapter;
  const text=async value=>{if(!value)return;partialText=(partialText+value).slice(0,16000);if(onText)await onText(value);};
  const protocol=provider.protocol||'openai-compatible';adapter=protocol==='responses'?responsesAdapter(text):protocol==='anthropic'?anthropicAdapter(text):protocol==='google'?googleAdapter(text):chatAdapter(text);

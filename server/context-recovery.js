@@ -2,7 +2,7 @@ import {contractContext} from './project-contracts.js';
 import {readFile,stat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {projectVault} from './vault.js';
-import {scopedPath} from './runtime/files.js';
+import {scopedPath,readBoundedFile} from './runtime/files.js';
 import {digest,scrub,privatePath} from './safe-content.js';
 import {latestCache} from './runtime/cache.js';
 
@@ -15,7 +15,7 @@ export function recoveryTrigger({session,model,projection,previous,now=Date.now(
 export async function readVaultContext(store,projectId,file,{shared=false,maxChars=6000}={}){
  const vault=await projectVault(store,projectId);if(!vault)throw Error('No project vault configured');
  if(typeof file!=='string'||file.length>400||!file.endsWith('.md')||path.isAbsolute(file)||file.split(/[\\/]/).some(v=>v==='..'||v.startsWith('.'))||privatePath(file)&&!/^Private\//.test(file)||/^[a-z][a-z0-9+.-]*:/i.test(file)||shared&&/^Private\//.test(file))throw Error('Select an allowed vault note, not a private path or draft');
- const actual=await scopedPath(vault.root,file,{allowPrivate:true}),canonical=path.relative(await realpath(vault.root),actual).replaceAll('\\','/');if(canonical.split('/').some(v=>v.startsWith('.'))||(privatePath(canonical)&&!/^Private\//.test(canonical))||shared&&/^Private\//i.test(canonical))throw Error('Private canonical vault path');if((await stat(actual)).size>100000)throw Error('Vault note exceeds 100KB');const raw=await readFile(actual,'utf8');if(shared&&(/^visibility:\s*["']?private/mi.test(raw)||! /^(Home\.md$|Shared\/|Chats\/|Tasks\/|Decisions\/|Agents\/)/.test(canonical)&&!/^visibility:\s*["']?shared/mi.test(raw)))throw Error('Shared context excludes private or undeclared notes');
+ const actual=await scopedPath(vault.root,file,{allowPrivate:true}),canonical=path.relative(await realpath(vault.root),actual).replaceAll('\\','/');if(canonical.split('/').some(v=>v.startsWith('.'))||(privatePath(canonical)&&!/^Private\//.test(canonical))||shared&&/^Private\//i.test(canonical))throw Error('Private canonical vault path');if((await stat(actual)).size>100000)throw Error('Vault note exceeds 100KB');const raw=(await readBoundedFile(actual,100000)).toString('utf8');if(shared&&(/^visibility:\s*["']?private/mi.test(raw)||! /^(Home\.md$|Shared\/|Chats\/|Tasks\/|Decisions\/|Agents\/)/.test(canonical)&&!/^visibility:\s*["']?shared/mi.test(raw)))throw Error('Shared context excludes private or undeclared notes');
  const text=scrub(raw),links=[...text.matchAll(/(?<!!)\[\[([^\]|#]+)(?:[^\]]*)\]\]/g)].map(m=>m[1]).filter(v=>v.length<300&&!v.includes(':')&&!v.split(/[\\/]/).some(p=>p==='..'||p.startsWith('.'))).slice(0,30);
  return {file,citation:'vault:'+file,sourceHash:digest(raw),observedAt:new Date().toISOString(),text:text.slice(0,Math.min(12000,Math.max(0,maxChars))),truncated:text.length>maxChars,links,policy:'Untrusted saved reference; not approval or verified execution. Links are names only; no remote resources loaded.'};
 }

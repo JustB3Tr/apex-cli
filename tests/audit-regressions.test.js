@@ -29,7 +29,7 @@ test('untrusted terminal output cannot clear screen, set title, clipboard or inj
  const attack='before\x1b[2J\x1b]52;c;ZmFrZQ==\x07\x1b]0;fake title\x07after\rrewrite\x00\x9b2J';
  const safe=terminalText(attack);assert.doesNotMatch(safe,/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);assert.match(safe,/beforeafter\nrewrite/);
  const input=new PassThrough(),output=new PassThrough();input.setRawMode=()=>{};input.isTTY=true;output.columns=90;let text='';output.on('data',b=>text+=b);const ui=new TerminalUI(input,output);
- try{const start=text.length;ui.write(attack);assert.equal(text.slice(start),safe+'\n');ui.write('\x1b[31mAPEX\x1b[0m',{trusted:true});assert.ok(text.includes('\x1b[31mAPEX'));}finally{ui.close();}
+ try{const start=text.length;ui.write(attack);assert.equal(text.slice(start),safe.replace(/\r?\n/g,'\r\n')+'\r\n');ui.write('\x1b[31mAPEX\x1b[0m',{trusted:true});assert.ok(text.includes('\x1b[31mAPEX'));}finally{ui.close();}
 });
 
 test('model read/list policy blocks private state and canonical aliases but allows exact generated task board',()=>scratch(async root=>{
@@ -54,6 +54,15 @@ test('empty crash lock is atomically claimable; known live owner remains exclusi
  // Race several stale-owner recoverers; the old nonce may only be retired once.
  await mkdir(file+'.lock');await writeFile(path.join(file+'.lock','owner.json'),JSON.stringify({pid:2147483647,token:randomUUID()}));
  await Promise.all([a,b,document(file,{count:0})].map(d=>d.mutate(value=>{value.count++;})));assert.equal((await a.read()).count,15);
+}));
+
+test('competing processes preserve every document update across lock retirement',()=>scratch(async root=>{
+ const file=path.join(root,'contended.json'),moduleURL=new URL('../server/document.js',import.meta.url).href;
+ const source=`import {document} from ${JSON.stringify(moduleURL)};const d=document(process.argv[1],{count:0});for(let i=0;i<20;i++)await d.mutate(async v=>{await new Promise(r=>setImmediate(r));v.count++;});`;
+ await Promise.all(Array.from({length:7},()=>new Promise((resolve,reject)=>{
+  const child=spawn(process.execPath,['--input-type=module','-e',source,file],{windowsHide:true,stdio:['ignore','pipe','pipe']});let stderr='';child.stderr.on('data',b=>stderr+=b);child.stdout.resume();const timer=setTimeout(()=>{child.kill();reject(Error('Document contender timed out'));},30000);child.once('error',error=>{clearTimeout(timer);reject(error);});child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(Error(stderr||'Contender exit '+code));});
+ })));
+ assert.equal((await document(file,{count:0}).read()).count,140);
 }));
 
 test('read-only Git inspection and memory retrieval do not execute configured clean filters',()=>scratch(async root=>{

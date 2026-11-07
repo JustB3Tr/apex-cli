@@ -3,6 +3,8 @@ import {stat} from 'node:fs/promises';
 import {localVault} from '../server/vault.js';
 import {modelPrice} from '../server/runtime/providers.js';
 import {mcpMarketplace,catalogRecipe} from '../server/mcp-catalog.js';
+import {validateBaseURL} from '../server/runtime/providers.js';
+import {executionMenu} from './execution-menu.js';
 
 const item=(value,label,description='')=>({value,label,description});
 export const EFFORTS=['auto','low','medium','high','xhigh','max'];
@@ -14,9 +16,8 @@ export async function modelMenu(c,{configure=false}={}){
  const {ui}=c,providers=await c.runtime.listProviders(),presence=await c.vault.status();
  const provider=await ui.dialog({title:'Choose provider',description:'Search providers. Selecting one loads its model catalog.',items:Object.entries(providers).map(([id,p])=>item(id,p.name||id,`${id} · ${p.local?'local':presence.some(k=>k.provider===id&&(k.saved||k.environment))?'key ready':'key needed'}`))});
  if(provider===null)return null;const config=providers[provider];
- if(!config.baseURL)throw Error('Set /endpoint '+provider+' HTTPS_URL first');
+ if(!config.baseURL){const url=await field(ui,'Provider endpoint · '+provider,'https://');if(!url)return null;const settings=await c.store.readSettings();await c.store.writeSettings({providerEndpoints:{...settings.providerEndpoints,[provider]:validateBaseURL(url)}});c.runtime.invalidateModels();}
  if(config.keyEnv&&!config.optionalKey&&!presence.some(k=>k.provider===provider&&(k.saved||k.environment))&&configure){
-  if(process.platform!=='win32')throw Error('Set '+config.keyEnv+' in your environment, then reopen setup');
   const key=await field(ui,'API key · '+provider,'',true);if(!key)return null;
   await c.vault.set(provider,key);c.runtime.invalidateModels();
  }
@@ -34,39 +35,49 @@ export async function modelMenu(c,{configure=false}={}){
  return {model:id,local:config.local===true,rates};
 }
 
+export async function vaultSetupMenu(c){
+ const choice=await c.ui.dialog({title:'Project vault',items:[item('existing','Use existing vault'),item('create','Create project vault',path.join(c.project().path,'APEX-Vault')),item('custom','Create elsewhere'),item('skip','Skip vault setup')]});
+ if(choice===null)return false;
+ if(choice==='skip'){await c.store.writeSettings({vaultPreference:'disabled'});return true;}
+ const folder=choice==='create'?path.join(c.project().path,'APEX-Vault'):await field(c.ui,choice==='existing'?'Existing vault folder':'New vault folder');
+ if(!folder)return false;const root=path.resolve(c.project().path,folder);
+ if(choice==='existing'&&!(await stat(root)).isDirectory())throw Error('Vault folder must exist');
+ await localVault(root).init();await c.store.updateProject(c.project().id,{vaultPath:root});await c.store.writeSettings({vaultPreference:'enabled'});return true;
+}
+
+export async function spendingMenu(c){
+ const cap=await c.ui.dialog({title:'Personal per-turn spending limit',description:'0 means no limit. API charges still apply.',items:[item(0,'No limit · 0'),item('custom','Set a USD limit')]});
+ if(cap===null)return false;
+ const value=cap==='custom'?Number(await field(c.ui,'USD per turn · 0 = no limit')):cap;
+ if(!Number.isFinite(value)||value<0||value>1000)throw Error('Choose 0 through 1000 USD');
+ await c.store.writeSettings({maxTurnUSD:value});return true;
+}
+
 export async function popupSetup(c){
  const {ui}=c;
  return ui.withOverlay(async()=>{
-  const vault=await ui.dialog({title:'Welcome to APEX',description:'1 / 3 · Project vault',items:[item('existing','Use an existing vault'),item('create','Create a new vault'),item('skip','Skip vault setup')]});
-  if(vault===null)return {cancelled:true};
-  if(vault==='skip')await c.store.writeSettings({vaultPreference:'disabled'});
-  else{
-   const folder=await field(ui,vault==='existing'?'Existing vault folder':'New vault folder',vault==='create'?path.join(c.project().path,'APEX-Vault'):'');
-   if(!folder)throw Error('Choose a vault folder');const root=path.resolve(c.project().path,folder);
-   if(vault==='existing'&&!(await stat(root)).isDirectory())throw Error('Vault folder must exist');
-   await localVault(root).init();await c.store.updateProject(c.project().id,{vaultPath:root});await c.store.writeSettings({vaultPreference:'enabled'});
-   await ui.dialog({title:'Vault ready',description:root,items:[item(true,'Continue')]});
-  }
+  if(!await vaultSetupMenu(c))return {cancelled:true};
   let add=await yes(ui,'2 / 3 · Add a provider?','Your keys stay local. No model request.');
   while(add){
    const selected=await modelMenu(c,{configure:true});if(selected){
-    let cap=selected.local?0:Number(await field(ui,'Per-turn spending ceiling · USD','0.10'));
-    if(!Number.isFinite(cap)||cap<0||cap>1000)throw Error('Choose a finite ceiling from $0 to $1000');
-    if(await yes(ui,'Save model?',selected.model+' · ceiling $'+cap.toFixed(4)+' / turn')){
-     await c.store.writeSettings({defaultModel:selected.model,defaultMode:'plan',maxTurnUSD:cap,setupCompletedAt:new Date().toISOString()});c.select({model:selected.model,mode:'plan'});
+    if(await yes(ui,'Save model?',selected.model)){
+     await c.store.writeSettings({defaultModel:selected.model,defaultMode:'plan',setupCompletedAt:new Date().toISOString()});c.select({model:selected.model,mode:'plan'});
     }
    }
    add=await yes(ui,'Add another provider?');
   }
-  const permissions=await ui.dialog({title:'3 / 3 · Permissions',description:'Shells are not sandboxed. Change later with Ctrl+P.',items:[item('read-only','Plan · read-only','No model execution or edits'),item('ask','Build · ask','Approve model actions'),item('auto','Build · auto','Routine edits; other actions ask')]});
+  const permissions=await ui.dialog({title:'3 / 3 · Permissions',description:'Shells are not sandboxed. Change later with Ctrl+P.',items:[item('read-only','Plan · read-only','No model execution or edits'),item('ask','Build · ask','Approve model actions'),item('auto','Build · auto','Routine edits; other actions ask'),item('bypass','Build · bypass permissions','No approval prompts, including model shell commands')]});
   if(permissions===null)return {cancelled:true};await c.setPermissions(permissions);
-  await c.store.writeSettings({onboardingVersion:2,onboardingCompletedAt:new Date().toISOString()});
+  if(!await executionMenu(c))return {cancelled:true};
+  if((await c.store.readSettings()).maxTurnUSD===undefined)await c.store.writeSettings({maxTurnUSD:0});
+  while(true){const current=(await c.store.readSettings()).maxTurnUSD;const action=await ui.dialog({title:'Ready to go',description:'Per-turn limit: '+(current===0?'No limit (0)':'$'+current),items:[item('finish','Finish setup'),item('budget','Change optional spending limit')]});if(action===null)return {cancelled:true};if(action==='finish')break;await spendingMenu(c);}
+  await c.store.writeSettings({onboardingVersion:3,onboardingCompletedAt:new Date().toISOString()});
   return {completed:true};
  });
 }
 
 export async function effortMenu(c,value){
- const selected=value||await c.ui.dialog({title:'Reasoning effort',description:'Native control where supported; otherwise prompt guidance. Same spending cap.',items:EFFORTS.map(e=>item(e,e,e==='auto'?'Provider default':''))});
+ const selected=value?({med:'medium'}[value.toLowerCase()]||value.toLowerCase()):await c.ui.dialog({title:'Reasoning effort',description:'Native control where supported; otherwise prompt guidance. Same spending cap.',items:EFFORTS.map(e=>item(e,e,e==='auto'?'Provider default':''))});
  if(selected===null)return;if(!EFFORTS.includes(selected))throw Error('Choose '+EFFORTS.join(', '));
  await c.store.writeSettings({defaultEffort:selected});c.print('Effort: '+selected);
 }
@@ -74,7 +85,16 @@ export async function effortMenu(c,value){
 export async function mcpMenu(c,id){
  return c.ui.withOverlay(async()=>{
   let rows=(await c.runtime.listMcp()).filter(r=>!r.projectId||r.projectId===c.project().id);
-  if(!id)id=await c.ui.dialog({title:'MCP servers',description:'Active = connected. Inactive servers do not start here.',items:[...rows.map(r=>item(r.id,r.name,r.connected?'active':r.enabled===false?'disabled':'inactive')),item('browse','Add from marketplace')]});
+  if(!id)id=await c.ui.dialog({title:'MCP servers',description:'Active = connected. Inactive servers do not start here.',items:[...rows.map(r=>item(r.id,r.name,r.connected?'active':r.enabled===false?'disabled':'inactive')),item('browse','Add from marketplace'),item('custom','Set up custom MCP')]});
+  if(id==='custom'){
+   if(c.mode()==='plan')throw Error('Switch to Build before installing MCP');
+   const name=await field(c.ui,'Server name');if(!name)return;
+   const type=await c.ui.dialog({title:'MCP connection',items:[item('http','HTTP endpoint'),item('stdio','Local executable')]});if(!type)return;
+   const recipe={name,type,projectId:c.project().id};
+   if(type==='http'){recipe.url=await field(c.ui,'MCP URL');recipe.authEnv=await field(c.ui,'Bearer token environment name · optional');}
+   else{recipe.command=await field(c.ui,'Executable');recipe.args=[];while(await yes(c.ui,'Add an argument?'))recipe.args.push(await field(c.ui,'Argument · one value'));const names=await field(c.ui,'Environment variable names · comma separated, optional');recipe.envNames=names.split(',').map(v=>v.trim()).filter(Boolean);}
+   if(await yes(c.ui,'Save MCP configuration?',name+' · connection still requires approval'))await c.runtime.addMcp(recipe);return;
+  }
   if(!id)return;if(id==='browse'){
    const market=mcpMarketplace(c.store.home),entries=market.list(''),selected=await c.ui.dialog({title:'MCP marketplace',description:'Configuration only. Connections require separate approval.',items:entries.map(e=>item(e.id,e.name,e.description))});
    if(!selected)return;if(c.mode()==='plan')throw Error('Switch to Build before installing MCP');

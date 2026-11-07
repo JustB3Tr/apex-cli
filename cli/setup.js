@@ -52,10 +52,10 @@ export async function guidedSetup(c){
    const output=await c.question('Output USD per million tokens, or Enter to cancel:');if(!output.trim())return {cancelled:true};
    rates={inputPerMillion:Number(input),outputPerMillion:Number(output)};modelPrice(rates);
   }
-  const cap=(await c.question('Per-turn USD ceiling [0.10]. Includes tool-loop requests; unknown outcomes remain held:')).trim();budget=cap?Number(cap):.1;
+  const cap=(await c.question('Optional per-turn USD limit [0 = no limit]. Unknown outcomes remain held:')).trim();budget=cap?Number(cap):0;
   if(!Number.isFinite(budget)||budget<0||budget>1000)throw Error('Use a finite ceiling from 0 to 1000 USD.');
  }
- c.print('Ready to save\nModel: '+selected+'\nMode: Plan (project reads; no model edits or execution)\nPer-turn ceiling: $'+budget.toFixed(4)+' (the runtime or job limit may lower this)\n'+(rates?'Price estimate: $'+rates.inputPerMillion+'/M input, $'+rates.outputPerMillion+'/M output':'Local server; no provider charge assumed')+'\nTool support: '+(row?.capabilities||'unverified')+'\nActual provider cost is separate. No account fallback, subscription or sponsored allowance is enabled.');
+ c.print('Ready to save\nModel: '+selected+'\nMode: Plan (project reads; no model edits or execution)\nPer-turn ceiling: '+(budget===0?'No limit':'$'+budget.toFixed(4))+' (explicit environment and job limits still apply)\n'+(rates?'Price estimate: $'+rates.inputPerMillion+'/M input, $'+rates.outputPerMillion+'/M output':'Local server; no provider charge assumed')+'\nTool support: '+(row?.capabilities||'unverified')+'\nActual provider cost is separate. No account fallback, subscription or sponsored allowance is enabled.');
  if(!await c.confirm('Save this model, Plan mode and spending ceiling?')){c.print('Model setup cancelled. Separately saved credentials are retained.');return {cancelled:true};}
  const settings=await c.store.readSettings();await c.store.writeSettings({defaultModel:selected,defaultMode:'plan',maxTurnUSD:budget,setupCompletedAt:new Date().toISOString(),...(rates?{modelPrices:{...settings.modelPrices,[selected]:{...rates,updatedAt:new Date().toISOString()}}}:{})});
  c.select({model:selected,mode:'plan'});c.runtime.invalidateModels();

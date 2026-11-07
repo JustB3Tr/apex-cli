@@ -25,7 +25,7 @@ export function repositoryTools(root){
    if(metrics.entries>=LIMITS.entries||rows.length>=LIMITS.files){metrics.truncated=true;return;}
    let canonical;try{canonical=await scopedPath(base,current);}catch{metrics.skipped++;return;}
    if(visited.has(canonical))return;visited.add(canonical);
-   const info=await stat(canonical);if(info.isFile()){rows.push({path:slash(path.relative(base,canonical)),absolute:canonical,info});return;}
+   const info=await stat(canonical);if(info.isFile()){if(info.nlink>1){metrics.skipped++;return;}rows.push({path:slash(path.relative(base,canonical)),absolute:canonical,info});return;}
    if(!info.isDirectory())return;
    const entries=[],dir=await opendir(canonical);
    for await(const item of dir){if(++metrics.entries>LIMITS.entries){metrics.truncated=true;break;}entries.push(item);}
@@ -51,7 +51,7 @@ export function repositoryTools(root){
   const {rows,metrics}=await walk(target),needle=caseSensitive?query:query.toLocaleLowerCase(),matches=[];let readBytes=0,totalMatches=0;
   for(const row of rows){
    if(row.info.size>LIMITS.fileBytes){metrics.skipped++;continue;}if(readBytes+row.info.size>LIMITS.bytes){metrics.truncated=true;break;}
-   let source;try{source=await readPublic(row);}catch(e){if(['ENOENT','EACCES','EPERM'].includes(e.code)){metrics.skipped++;continue;}throw e;}if(!source){metrics.skipped++;continue;}readBytes+=source.data.length;
+   let source;try{source=await readPublic(row);}catch(e){if(['ENOENT','EACCES','EPERM','APEX_UNSAFE_FILE'].includes(e.code)){metrics.skipped++;continue;}throw e;}if(!source){metrics.skipped++;continue;}readBytes+=source.data.length;
    const lines=source.text.split(/\r\n|\n|\r/);
    for(let i=0;i<lines.length;i++){
     const found=(caseSensitive?lines[i]:lines[i].toLocaleLowerCase()).indexOf(needle);if(found<0)continue;

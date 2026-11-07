@@ -1,4 +1,5 @@
-import {execFile} from 'node:child_process';
+import {trustedExecutable} from '../trusted-executable.js';
+import {processRun} from './process-run.js';
 import {randomUUID} from 'node:crypto';
 import {constants} from 'node:fs';
 import {mkdir,mkdtemp,realpath,lstat,readdir,open,writeFile} from 'node:fs/promises';
@@ -13,15 +14,11 @@ const cleanEnvironment=environment=>Object.fromEntries(Object.entries(environmen
 const literal=file=>{if(typeof file!=='string'||!file||file.length>500||path.isAbsolute(file)||/[\\:*?\x00-\x1f]/.test(file)||file.split('/').some(p=>!p||p==='.'||p==='..')||privatePath(file))throw Error('Select literal public project-relative files or directories');return file;};
 const redactWith=environment=>{const secrets=Object.entries(environment||{}).filter(([name,value])=>sensitive(name)&&typeof value==='string'&&value.length>=4).map(([,value])=>value);return value=>{let output=scrub(String(value??''));for(const secret of secrets)output=output.split(secret).join('[REDACTED]');return output;};};
 
-function processRun(command,args,{cwd,env,timeout=30000,signal,maxBuffer=MAX_OUTPUT,encoding='utf8'}={}){
- return new Promise(resolve=>{const started=Date.now();try{execFile(command,args,{cwd,env,timeout,signal,maxBuffer,encoding,windowsHide:true},(error,stdout='',stderr='')=>resolve({exitCode:typeof error?.code==='number'?error.code:error?null:0,stdout,stderr,spawnError:typeof error?.code==='string'?error.code:null,timedOut:Boolean(error?.killed)&&!signal?.aborted,cancelled:Boolean(signal?.aborted),elapsedMs:Date.now()-started}));}catch(error){resolve({exitCode:null,stdout:'',stderr:error.message,spawnError:error.code||'SPAWN_ERROR',timedOut:false,cancelled:Boolean(signal?.aborted),elapsedMs:Date.now()-started});}});
-}
-
 async function readPublic(root,file){
  const parts=file.split('/');let cursor=root;for(const part of parts){cursor=path.join(cursor,part);if((await lstat(cursor)).isSymbolicLink())throw Error('Symlinks are excluded from isolated shell input');}
  const canonical=await realpath(cursor);if(!within(root,canonical)||privatePath(path.relative(root,canonical)))throw Error('Isolated shell input escapes public project files');
  const handle=await open(canonical,constants.O_RDONLY|(constants.O_NOFOLLOW||0));
- try{const info=await handle.stat();if(!info.isFile()||info.size>MAX_FILE)throw Error('Isolated shell files must be regular files under 2MB');const bytes=Buffer.alloc(MAX_FILE+1);let length=0;while(length<bytes.length){const part=await handle.read(bytes,length,bytes.length-length,length);if(!part.bytesRead)break;length+=part.bytesRead;}if(length>MAX_FILE)throw Error('Isolated shell input changed beyond the 2MB limit');if(await realpath(cursor)!==canonical)throw Error('Isolated shell input changed its canonical destination');return bytes.subarray(0,length);}finally{await handle.close();}
+ try{const info=await handle.stat();if(info.nlink>1)throw Error('Hard-linked files are excluded from isolated shell input');if(!info.isFile()||info.size>MAX_FILE)throw Error('Isolated shell files must be regular files under 2MB');const bytes=Buffer.alloc(MAX_FILE+1);let length=0;while(length<bytes.length){const part=await handle.read(bytes,length,bytes.length-length,length);if(!part.bytesRead)break;length+=part.bytesRead;}if(length>MAX_FILE)throw Error('Isolated shell input changed beyond the 2MB limit');if(await realpath(cursor)!==canonical)throw Error('Isolated shell input changed its canonical destination');return bytes.subarray(0,length);}finally{await handle.close();}
 }
 
 async function stageInput(projectRoot,selected,destination,redact){
@@ -68,13 +65,20 @@ async function extractArtifacts(archive,destination){
 const differences=(before,after)=>{const left=new Map(before.map(f=>[f.file,f])),right=new Map(after.map(f=>[f.file,f]));return [...new Set([...left.keys(),...right.keys()])].sort().flatMap(file=>{const old=left.get(file),next=right.get(file);return old?.sha256===next?.sha256&&old?.type===next?.type?[]:[{file,change:!old?'added':!next?'deleted':'modified',before:old||null,after:next||null}];});};
 
 /** The caller still obtains explicit command approval. Docker never falls back to a host shell. */
+export async function resolveHostCommand(command,{platform=process.platform,nodePath=process.execPath}={}){
+ if(platform!=='win32')return {command,resolved:false};
+ const match=/^(\s*)(npm|npx)(?=\s|$)/i.exec(command);if(!match)return {command,resolved:false};
+ const launcher=path.win32.join(path.win32.dirname(nodePath),match[2].toLowerCase()+'.cmd');
+ try{const info=await lstat(launcher);if(!info.isFile()||info.isSymbolicLink())return {command,resolved:false};}catch{return {command,resolved:false};}
+ return {command:match[1]+"& '"+launcher.replaceAll("'","''")+"'"+command.slice(match[0].length),resolved:true,launcher};
+}
 export async function executeRuntimeShell({projectPath,command,signal,environment=process.env,profile={mode:'host'},run=processRun}={}){
  if(typeof command!=='string'||!command.trim()||command.length>32000||command.includes('\0'))throw Error('Use a nonempty shell command under 32KB');
  const mode=profile?.mode||'host',timeoutMs=profile?.timeoutMs??30000;if(!['host','docker'].includes(mode)||!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>60000)throw Error('Choose host or docker isolation with a 1-60 second timeout');
  const projectRoot=await realpath(projectPath),env=cleanEnvironment(environment),redact=redactWith(environment),normalize=result=>({...result,stdout:redact(result.stdout).slice(0,MAX_OUTPUT),stderr:redact(result.stderr).slice(0,MAX_OUTPUT)});
  if(mode==='host'){
-  const windows=process.platform==='win32',result=normalize(await run(windows?'powershell.exe':'/bin/sh',windows?['-NoProfile','-NonInteractive','-Command',command]:['-c',command],{cwd:projectRoot,env,timeout:timeoutMs,signal,maxBuffer:MAX_OUTPUT}));
-  return {...result,isolation:'Host process with explicit approval and sanitized environment; not OS-confined',credentials:'Credential-named environment variables removed',artifacts:null};
+  const windows=process.platform==='win32',resolved=await resolveHostCommand(command),result=normalize(await run(windows?'powershell.exe':'/bin/sh',windows?['-NoProfile','-NonInteractive','-Command',resolved.command]:['-c',resolved.command],{cwd:projectRoot,env,timeout:timeoutMs,signal,maxBuffer:MAX_OUTPUT}));
+  return {...result,...(resolved.resolved?{commandResolution:{requested:command,executed:resolved.command,reason:'Node-installed .cmd launcher; no PowerShell execution-policy change'}}:{}),isolation:'Host process with explicit approval and sanitized environment; not OS-confined',credentials:'Credential-named environment variables removed',artifacts:null};
  }
  let artifacts,name,attemptedCreate=false,observed=null,exported=false,result={exitCode:null,stdout:'',stderr:'',cancelled:Boolean(signal?.aborted),timedOut:false},cleanup='not created',input=[],after=[],artifactError=null;const trace=[];
  async function docker(args,{timeout=15000,activeSignal=signal,encoding='utf8',maxBuffer=MAX_OUTPUT}={}){const raw=await run('docker',args,{cwd:projectRoot,env,timeout,signal:activeSignal||undefined,maxBuffer,encoding}),receipt=encoding==='buffer'?{...raw,stderr:redact(raw.stderr).slice(0,MAX_OUTPUT)}:normalize(raw);trace.push({operation:args[0],purpose:encoding==='buffer'?'workspace artifact export':args[0],exitCode:receipt.exitCode,timedOut:Boolean(receipt.timedOut),cancelled:Boolean(receipt.cancelled),stderr:receipt.stderr});return receipt;}

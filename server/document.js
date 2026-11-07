@@ -13,8 +13,9 @@ export function document(file,initial,validate=value=>value){
   // claimable, but a live owner is never displaced because its write was slow.
   await writeFile(candidate,JSON.stringify({pid:process.pid,token,at:Date.now()}),{flag:'wx',mode:0o600});
   try{while(true){
+   if(Date.now()>deadline)throw Error(`Document busy; preserve lock and inspect owner: ${path.basename(file)}`);
    try{await mkdir(lock);}catch(e){if(e.code!=='EEXIST')throw e;}
-   try{await link(candidate,path.join(lock,'owner.json'));return token;}
+   try{await link(candidate,path.join(lock,'owner.json'));const published=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(published.token===token)return token;continue;}
    catch(e){if(e.code==='ENOENT')continue;if(!['EEXIST','EPERM','EACCES'].includes(e.code))throw e;}
    try{
     const owner=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));
@@ -22,14 +23,15 @@ export function document(file,initial,validate=value=>value){
      // Keep a nonce-specific recovery tombstone. Only one contender may retire
      // this owner, so a delayed contender cannot rename a newer live lock.
      const recovery=lock+'.recovered-'+owner.token;
-     try{await mkdir(recovery);const current=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(current.token===owner.token){const quarantine=path.join(recovery,'retired');await rename(lock,quarantine);await rm(quarantine,{recursive:true,force:true});continue;}}
+     try{await mkdir(recovery);const current=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(current.token===owner.token){const quarantine=path.join(recovery,'retired');await rename(lock,quarantine);await retire(quarantine);continue;}}
      catch(e){if(!['EEXIST','ENOENT'].includes(e.code))throw e;}
     }
    }catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
    if(Date.now()>deadline)throw Error(`Document busy; preserve lock and inspect owner: ${path.basename(file)}`);await delay(20);
   }}finally{await unlink(candidate).catch(()=>{});}
  }
- async function release(token){try{const owner=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(owner.token===token){const retired=lock+'.released-'+token;await replaceFile(lock,retired);await rm(retired,{recursive:true,force:true});}}catch(e){if(e.code!=='ENOENT')throw e;}}
+ async function retire(target){const resolved=path.resolve(target),base=path.resolve(file)+'.lock.';if(!resolved.startsWith(base))throw Error('Invalid document retirement path');await rm(resolved,{recursive:true,force:true,maxRetries:8,retryDelay:20});}
+ async function release(token){try{const owner=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(owner.token===token){const retired=lock+'.released-'+token;await replaceFile(lock,retired);await retire(retired);}}catch(e){if(e.code!=='ENOENT')throw e;}}
  function mutate(fn){const operation=pending.then(async()=>{const token=await acquire();try{const value=await read(),result=await fn(value),temp=file+'.'+randomUUID()+'.tmp';validate(value);const handle=await open(temp,'wx',0o600);try{await handle.writeFile(JSON.stringify(value,null,2));await handle.sync();}finally{await handle.close();}await replaceFile(temp,file);return structuredClone(result);}finally{await release(token);}});pending=operation.catch(()=>{});return operation;}
  return {read:async()=>{await pending;return read();},mutate,flush:async()=>{await pending;}};
 }

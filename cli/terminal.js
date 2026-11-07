@@ -61,7 +61,7 @@ export class TerminalUI extends EventEmitter{
   return this.question('',{secret,dialog:{title,description,items,input,placeholder,allowCustom}});
  }
  async vaultGraph(graph,state={}){if(!this.overlayDepth)return this.withOverlay(()=>this.vaultGraph(graph,state));return this.question('',{dialog:{graph,state:{selection:0,zoom:1,panX:0,panY:0,query:'',privateVisible:true,...state}}});}
- renderVaultGraph(){const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(12,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\n'));this.drawn=false;this.mouse(false);}
+ renderVaultGraph(){const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(12,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\r\n'));this.drawn=false;this.mouse(false);}
  dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const terms=a.text.toLowerCase().split(/\s+/).filter(Boolean);return a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+(item.description||'')).toLowerCase().includes(term)));}
  mouse(enabled){if(this.mouseEnabled===enabled)return;this.mouseEnabled=enabled;this.output.write(enabled?'\x1b[?1000h\x1b[?1006h':'\x1b[?1000l\x1b[?1006l');}
  renderDialog(){
@@ -77,7 +77,7 @@ export class TerminalUI extends EventEmitter{
  handleMouse(button,x,y,release=false){
   if(button!==0||release)return;
   if(this.active?.dialog){const hit=this.dialogHits?.find(h=>h.row===y);if(hit)this.finishDialog(hit.item.value);return;}
-  if(this.active?.history&&this.chatTabs&&this.inputScreenRow&&this.inputScreenRow+4===y){this.emit('tabs');return;}
+  if(this.active?.history&&this.chatTabs&&this.inputScreenRow&&this.inputScreenRow+2===y){this.emit('tabs');return;}
   if(this.active?.history&&this.expandedLayout&&this.inputScreenRow){const hit=this.dashboardHits?.find(h=>this.inputScreenRow+h.offset===y);if(hit)this.emit('mcp',hit.id);}
  }
  suggestions(){const a=this.active;if(!a?.history||a.secret||a.dismissed||!/^\/[^\s]*$/.test(a.text))return [];return (this.commands||[]).filter(c=>c.command.startsWith(a.text.toLowerCase())).slice(0,6);}
@@ -89,20 +89,19 @@ export class TerminalUI extends EventEmitter{
   const shell=a.history&&a.text.startsWith('!'),visible=shell?a.text.slice(1):a.text;
   const display=this.display(visible),before=this.display(graphemes(a.text).slice(shell?1:0,a.cursor).join(''));
   const win=inputWindow(display,graphemes(before).length,capacity),border=s=>fg(PALETTE.gray,s),empty=border('│')+' '.repeat(width-2)+border('│');
-  const label=bold(fg(this.mode==='plan'?PALETTE.cyan:PALETTE.purple,shell?'SHELL':this.mode.toUpperCase()))+' '+fg(PALETTE.dim,a.secret?'hidden input':shell?'local execution':`permissions: ${this.mode==='plan'?'read-only':this.permissions||'ask'}`);
-  const hint=fg(PALETTE.dim,'ctrl+p permissions · shift+tab mode'),gap=width-visibleWidth(label)-visibleWidth(hint)-2;
-  const bar=fit(' '+label+(gap>1?' '.repeat(gap)+hint:''),width);
   const suggestions=this.suggestions();a.selection=Math.min(a.selection||0,Math.max(0,suggestions.length-1));
-  const menu=suggestions.map((c,i)=>fit((i===a.selection?' > ':'   ')+c.command+'  '+c.description,width));
-  const dashboard=this.expandedLayout&&a.history?this.dashboard||[]:[];
+  let menu=suggestions.map((c,i)=>fit((i===a.selection?' > ':'   ')+c.command+'  '+c.description,width));
+  let dashboard=this.expandedLayout&&a.history?(this.dashboard||[]).filter(d=>d.id):[];
   const tabLines=a.history&&this.chatTabs?[fit(' '+terminalText(this.chatTabs),width)]:[];
   const progress=a.history&&this.started?[fit(' '+terminalText(this.activity||'Working'),width)]:[];
   const preview=a.history&&this.liveText?[fit(' '+terminalText(this.liveText).slice(-Math.max(10,width-3)),width)]:[];
-  const lines=[border('╭'+'─'.repeat(width-2)+'╮'),empty,border(shell?'│ ! ':'│ > ')+win.text+' '.repeat(capacity-win.width)+border(' │'),empty,border('╰'+'─'.repeat(width-2)+'╯'),bar,...tabLines,...menu,...progress,...preview,...dashboard.map(d=>fit(' '+terminalText(d.text),width)),footerLine(this.footer,width)];
-  this.dashboardHits=dashboard.flatMap((d,i)=>d.id?[{id:d.id,offset:4+tabLines.length+menu.length+progress.length+preview.length+i}]:[]);
-  this.footerOffset=lines.length-3;this.output.write(lines.join('\n')+`\x1b[${this.footerOffset}A\r\x1b[${4+win.cursor}C`);this.cursorRow=2;this.drawn=true;this.mouse(Boolean(this.dashboardHits.length||tabLines.length));if(this.dashboardHits.length||tabLines.length)this.output.write('\x1b[6n');
+  const extraRows=Math.max(0,(this.output.rows||24)-8-tabLines.length-progress.length-preview.length);menu=menu.slice(0,extraRows);dashboard=dashboard.slice(0,Math.max(0,extraRows-menu.length));
+  const lines=[border('╭'+'─'.repeat(width-2)+'╮'),border(shell?'│ ! ':'│ > ')+win.text+' '.repeat(capacity-win.width)+border(' │'),border('╰'+'─'.repeat(width-2)+'╯'),...tabLines,...menu,...progress,...preview,...dashboard.map(d=>fit(' '+terminalText(d.text),width)),footerLine(this.statusFooter,width)];
+  this.dashboardHits=dashboard.flatMap((d,i)=>d.id?[{id:d.id,offset:2+tabLines.length+menu.length+progress.length+preview.length+i}]:[]);
+  this.footerOffset=lines.length-2;this.output.write(lines.join('\r\n')+`\x1b[${this.footerOffset}A\r\x1b[${4+win.cursor}C`);this.cursorRow=1;this.drawn=true;this.mouse(Boolean(this.dashboardHits.length||tabLines.length));if(this.dashboardHits.length||tabLines.length)this.output.write('\x1b[6n');
  }
- refreshFooter(){if(!this.active||this.active.dialog||!this.drawn||this.stopped)return;this.output.write(`\x1b7\x1b[${this.footerOffset||4}B\r\x1b[2K`+footerLine(this.footer,this.width)+'\x1b8');}
+ get statusFooter(){return {...this.footer,cwd:'',executionLabel:(this.active?.history&&this.active.text.startsWith('!')?'SHELL':this.mode.toUpperCase())+' '+(this.mode==='plan'?'read-only':this.permissions||'ask')};}
+ refreshFooter(){if(!this.active||this.active.dialog||!this.drawn||this.stopped)return;this.output.write(`\x1b7\x1b[${this.footerOffset||4}B\r\x1b[2K`+footerLine(this.statusFooter,this.width)+'\x1b8');}
  display(text){if(this.active?.secret)return text?'[hidden input]':'';return graphemes(text).map(ch=>this.active?.pastes.get(ch)?.label??clean(ch)).join('');}
  expanded(){return graphemes(this.active.text).map(ch=>this.active.pastes.get(ch)?.text??ch).join('');}
  insert(text){const a=this.active,chars=graphemes(a.text),prefix=chars.slice(0,a.cursor).join('')+text;a.text=prefix+chars.slice(a.cursor).join('');a.cursor=graphemes(prefix).length;}
@@ -118,7 +117,7 @@ export class TerminalUI extends EventEmitter{
   this.render();
  }
  write(value='',{trusted=false}={}){
-  this.clear();this.clearWorking();this.output.write((trusted?String(value):terminalText(value))+'\n');
+  this.clear();this.clearWorking();this.output.write((trusted?String(value):terminalText(value)).replace(/\r?\n/g,'\r\n')+'\r\n');
   if(this.active)this.render();else if(this.timer)this.drawWorking();
  }
  setChatChannel(id){
@@ -164,7 +163,7 @@ export class TerminalUI extends EventEmitter{
   if(key.name==='tab'&&key.shift){this.emit('mode');return;}
   if(key.name==='return'||key.name==='enter'){
    const answer=this.expanded(),display=this.display(shell?a.text.slice(1):a.text);this.lastSubmission={pasted:[...a.pastes.keys()].some(marker=>a.text.includes(marker))};this.clear();this.active=null;if(a.history&&answer.trim())this.history.push(answer);
-   this.output.write(fg(PALETTE.gray,shell?'! ':'> ')+(a.secret?'[credential hidden]':display)+'\n');a.resolve(answer);return;
+   this.output.write(fg(PALETTE.gray,shell?'! ':'> ')+(a.secret?'[credential hidden]':display)+'\r\n');a.resolve(answer);return;
   }
   if(key.ctrl&&key.name==='d'){if(!a.text)this.close();return;}
   if(key.name==='left')a.cursor=Math.max(start,a.cursor-1);

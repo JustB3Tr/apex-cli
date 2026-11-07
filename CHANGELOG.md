@@ -1,4 +1,56 @@
+# 0.18.0
+
+- Restore large APEX branding with concise welcome and command hints; compact composer and model footer.
+- Guided provider, vault, MCP and room workflows; one usage summary after a complete response.
+- Fix terminal redraws and extend bounded tool workflows and slow-request allowance.
+- Improve guarded edits, streaming recovery, process cleanup and evidence-based completion reporting.
+
 # Changes
+
+## 0.17.10
+
+- Guarded literal patches support an explicit exact occurrence count for efficient repeated renames; unique-match defaults, full-file hash checks and size limits remain enforced.
+- Budget stops also return a local evidence handoff without spending on an extra summary request. Numerical requirements should be checked with failing assertions, not printed measurements.
+
+- Host process deadlines, cancellation and output limits terminate the owned Windows process tree before the shell; POSIX commands use an owned process group. Cleanup results and original exit codes are recorded.
+- Repeated failed verification against unchanged source is blocked even if the model changes its explanation; narrower checks and source changes remain allowed.
+- The last request of runs with at least three requests is reserved for a tool-free handoff within the existing budget. Exhausted work remains incomplete with a nonzero CLI exit and an evidence-backed local report; no false completion or extra paid retry.
+- Earlier stop guidance and stronger acceptance checks cover non-empty async settlement, slot refill, getter validation and measured byte limits.
+
+
+## 0.17.9
+
+- Completed streamed provider failures retain late billing receipts and show the provider diagnostic; known charges settle without automatically replaying the failed request.
+
+- Team reviewers read scoped committed worker source with a dedicated read-only tool and receive actual worker command receipts. Review is bounded to eight requests and remains independent of execution verification.
+- Agent status reconciles successful merges and equivalent cherry-picks, including /agents, /board and /integrate.
+- Productive tasks default to 32 model turns, configurable from 1 to 100 with maxToolTurns (or legacy APEX_MAX_TURNS), and receive a near-limit notice. Spending limits remain enforced.
+- Windows shell guidance specifies PowerShell 5.1 syntax; malformed hash patches return actionable read/hash recovery while preserving source.
+- Team cancellation propagates to workers and skips a new review after cancellation.
+
+
+## 0.17.4
+
+- Windows host model commands beginning with bare npm/npx resolve to the Node-installed .cmd launcher, with execution receipts and unchanged OS execution policy.
+- Model whole-file writes create new test files but cannot replace existing tests. Existing tests require read/hash/patch, preserving source review and stale-write checks.
+- Verification guidance emphasizes focused checks, preserving imports and stopping after verified completion.
+
+
+## 0.17.3
+
+- Explicit `/permissions bypass` mode in setup and menus, plus an invocation-only `--bypass-permissions` flag. Personal tool approvals are logged and skipped, while Plan, billing, ownership and private-file restrictions remain enforced.
+
+- Build tools request runtime permission directly; one-shot `--approve` is explained to the model without bypassing runtime checks.
+- `read_file` returns bounded structured content with its exact full-file SHA-256 for guarded patching. Stale/incorrect hashes remain rejected with recovery instructions.
+- One-shot jobs parked for human input exit with code 2; successful completion remains 0 and runtime errors remain 1.
+
+
+## 0.17.2
+
+- Guided menus for provider, MCP, vault, Git, sharing, job and extension commands; complete argument shortcuts still work.
+- First-run execution profile choice and optional personal turn limit. Zero means no personal spending limit; explicit job, peer and sponsored allowances retain their limits.
+- Installed-image and public-file Docker pickers, accurate execution footer and `/effort med` shortcut.
+
 
 ## 0.15.0
 

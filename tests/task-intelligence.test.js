@@ -46,6 +46,23 @@ test('context headroom and child environment defaults are bounded and honest',()
  const budget=contextBudget({contextLength:8192});assert.ok(budget.inputEstimateTokens+budget.outputTokens+budget.toolHeadroomTokens<=8192);assert.ok(budget.maxBytes<8192*4);assert.match(budget.estimator,/estimate/);const env=childEnvironment({PATH:'safe',HOME:'safe',OPENROUTER_API_KEY:'secret',NPM_TOKEN:'secret',APEX_HOME:'private',BUILD_ENV:'test'});assert.deepEqual(env,{PATH:'safe',HOME:'safe',BUILD_ENV:'test'});assert.equal(failureCategory(Error('HTTP 429')),'rate_limit');assert.equal(failureCategory(Error('Current turn exceeds the local context bound')),'context_overflow');
 });
 
+test('explicit output allowances preserve context headroom and remain bounded',()=>{
+ assert.equal(contextBudget({}).outputTokens,4096);
+ assert.equal(contextBudget({maxOutputTokens:8192}).outputTokens,8192);assert.equal(contextBudget({maxOutputTokens:32768}).outputTokens,32768);
+ assert.equal(contextBudget({maxOutputTokens:1000000}).outputTokens,65536);
+ const small=contextBudget({contextLength:8192,maxOutputTokens:8192});
+ assert.equal(small.outputTokens,4096);
+ assert.ok(small.outputTokens+small.toolHeadroomTokens+small.inputEstimateTokens<=8192);
+ assert.equal(contextBudget({maxOutputTokens:-1}).outputTokens,4096);
+ assert.equal(contextBudget({modelMaxOutputTokens:131072}).outputTokens,4096);
+ assert.equal(contextBudget({maxOutputTokens:8192,modelMaxOutputTokens:2048}).outputTokens,2048);
+});
+
 test('identical failed tool calls are bounded without suppressing unrelated recovery',()=>fixture(async({store,project,session})=>{
  let posts=0;const runtime=createRuntime({store,models:local,fetch:async()=>{posts++;if(posts>3)return reply('Stopped the broken approach');return Response.json({choices:[{message:{role:'assistant',content:'',tool_calls:[{id:'call'+posts,type:'function',function:{name:'read_file',arguments:JSON.stringify({path:'missing.txt'})}}]}}]});}});try{const result=await runtime.chat({projectId:project.id,sessionId:session.id,model:'ollama:fixture',message:'Debug a missing file'});assert.equal(result.error,undefined);const events=await store.records('events',{projectId:project.id,type:'tool_evidence'});assert.match(events[2].data.result.error,/Repeated identical/);assert.equal(posts,4);}finally{await runtime.close();}
+}));
+
+test('persistent blocked batches stop paid-style inference loops and retain every receipt',()=>fixture(async({store,project,session})=>{
+ let posts=0;const runtime=createRuntime({store,models:local,fetch:async()=>{posts++;return Response.json({choices:[{message:{role:'assistant',content:'',tool_calls:[{id:'call'+posts,type:'function',function:{name:'read_file',arguments:JSON.stringify({path:'missing.txt'})}}]}}]});}});
+ try{const result=await runtime.chat({projectId:project.id,sessionId:session.id,model:'ollama:fixture',message:'Inspect the project'});assert.match(result.error,/No progress/);assert.equal(posts,4);const events=await store.records('events',{projectId:project.id,type:'tool_evidence'});assert.equal(events.length,4);assert.match(events.at(-1).data.result.error,/Repeated identical/);}finally{await runtime.close();}
 }));

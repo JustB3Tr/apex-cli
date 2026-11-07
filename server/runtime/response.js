@@ -21,7 +21,7 @@ export function completionDiagnostics(provider={},data={}){
   else if(['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','IMAGE_SAFETY'].includes(reason)||data.promptFeedback?.blockReason)status='refusal';
   else if(reason&&reason!=='STOP')status='incomplete';
  }else{
-  reason=data.choices?.[0]?.finish_reason??null;
+  reason=data.choices?.[0]?.native_finish_reason==='length'?'length':data.choices?.[0]?.finish_reason??null;
   if(reason==='length')status='truncated';
   else if(reason==='content_filter'||data.choices?.[0]?.message?.refusal)status='refusal';
   else if(reason&&!['stop','tool_calls','function_call'].includes(reason))status='incomplete';

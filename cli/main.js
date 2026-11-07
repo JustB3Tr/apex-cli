@@ -1,3 +1,5 @@
+import {reconcileTeamIntegration} from '../server/git-project.js';
+import {guidedCommands} from './guided-commands.js';
 import {mcpPolicyCommands,MCP_POLICY_HELP} from './mcp-policy-commands.js';
 import {PlainTerminalUI} from './plain-terminal.js';
 import {inspectorCommands,INSPECTOR_HELP} from './inspector-commands.js';
@@ -82,6 +84,7 @@ OLLAMA_BASE_URL configures local Ollama (default localhost:11434).
 
 Flags: --home PATH, --approve (explicitly approve tools in one-shot mode),
 
+       --bypass-permissions (skip personal tool approval prompts),
        --mode build|plan, --version, --help
 
 
@@ -89,9 +92,10 @@ Flags: --home PATH, --approve (explicitly approve tools in one-shot mode),
 Commands:
 
  /help                  This guide
- /setup                 Vault, provider, model and permissions setup
+ /setup                 Guided vault, provider, permissions and execution setup
+ /budget                Optional personal spending limit; 0 = no limit
  /effort [auto|low|medium|high|xhigh|max]   Reasoning effort menu
- /permissions [ask|auto|read-only]   Show or change permissions (Ctrl+P)
+ /permissions [ask|auto|read-only|bypass]   Show or change permissions (Ctrl+P)
  /commands [ID|send ID]  Inspect saved local shell receipts; explicitly send one
  !command               Run a local command, save output, then offer model help
  /collaborate           One two-person project workflow
@@ -100,7 +104,7 @@ Commands:
 
  /mode [build|plan]     Show or switch mode
 
- /login <provider>      codex/claude sign-in, or hidden API key for any API provider
+ /login [provider]      codex/claude sign-in, or hidden API key for any API provider
 
  /auth                  Show credential presence, never values
 
@@ -132,6 +136,7 @@ Commands:
 
  /history               Print this chat
 
+ /menu                  Search commands and open setup menus
  /usage                 Saved token and cost totals
 
  /project [folder]      Show or switch project
@@ -198,6 +203,7 @@ export function parseArgs(args){
 
   else if(['--continue','--json','--approve','--help','--version','--plain'].includes(a))options[a.slice(2)]=true;
 
+  else if(a==='--bypass-permissions')options.bypassPermissions=true;
   else if(a==='-h')options.help=true;
 
   else if(a.startsWith('-'))throw Error(`Unknown option ${a}`);
@@ -230,9 +236,9 @@ export async function run(args=process.argv.slice(2)){
 
  let settings=await store.readSettings(),model=options.model||settings.defaultModel||'',session;
 
- let permissions=PERMISSIONS.includes(settings.permissions)?settings.permissions:'ask';
+ let permissions=options.bypassPermissions?'bypass':PERMISSIONS.includes(settings.permissions)?settings.permissions:'ask';
  let shellAbort,lastProjection,nextRecovery;
- let mode=options.mode||settings.defaultMode||'build';if(!['build','plan'].includes(mode))mode='build';if(options.mode==='build'&&permissions==='read-only')permissions='ask';
+ let mode=options.mode||(options.bypassPermissions?'build':settings.defaultMode)||'build';if(!['build','plan'].includes(mode))mode='build';if(options.mode==='build'&&permissions==='read-only')permissions='ask';
 
  if(options.mode)await store.writeSettings({defaultMode:mode});
 
@@ -257,7 +263,7 @@ export async function run(args=process.argv.slice(2)){
 
  const shells=new Map(),pendingApprovals=new Set();
 
- const runtime=createRuntime({store,getCredential:provider=>vault.get(provider),requestContextRecovery:rl?async info=>{rl.stopWorking();try{return await rl.dialog({title:'Recover project context',description:info.omittedTurns?'Older turns omitted. Cache expiry does not delete saved history.':'Estimated cache window elapsed. Saved history is intact.',items:[...(info.vaultAvailable?[{value:'vault',label:'Look through vault and connections',description:'Relevant notes and local links; may miss details'}]:[]),{value:'reread',label:'Reread saved chat history',description:'Must fit the context limit; may cost more'},{value:'recent',label:'Keep recent context',description:info.omittedTurns+' older turns outside current selection'},{value:'cancel',label:'Cancel before model request'}]});}finally{rl.startWorking();}}:undefined,emit:event=>{
+ const runtime=createRuntime({store,preapprovedTools:!rl&&options.approve===true,bypassPermissions:({sessionId})=>permissions==='bypass'&&personalTurns.has(sessionId),getCredential:provider=>vault.get(provider),requestContextRecovery:rl?async info=>{rl.stopWorking();try{return await rl.dialog({title:'Recover project context',description:info.omittedTurns?'Older turns omitted. Cache expiry does not delete saved history.':'Estimated cache window elapsed. Saved history is intact.',items:[...(info.vaultAvailable?[{value:'vault',label:'Look through vault and connections',description:'Relevant notes and local links; may miss details'}]:[]),{value:'reread',label:'Reread saved chat history',description:'Must fit the context limit; may cost more'},{value:'recent',label:'Keep recent context',description:info.omittedTurns+' older turns outside current selection'},{value:'cancel',label:'Cancel before model request'}]});}finally{rl.startWorking();}}:undefined,emit:event=>{
 
   if(event.type==='approval'){pendingApprovals.add(event.id);
 
@@ -294,7 +300,7 @@ export async function run(args=process.argv.slice(2)){
   else if(event.type==='error'){rl?.setLiveResponse('');print(`APEX stopped: ${event.message}`);}
 
   else if(event.type==='context'&&!options.json){lastProjection=event;if(event.omittedTurns||event.missingResults||event.invalidExchanges||event.orphanResults)print(`Context: ${event.includedTurns}/${event.sourceTurns} saved turns included; ${event.missingResults} tool outcomes unknown. Original history preserved. /context inspect`);refreshDashboard().catch(()=>{});}
-  else if(event.type==='usage'&&!options.json){refreshDashboard().catch(()=>{});if(rl&&!event.agentId&&event.sessionId===session.id&&event.model===model)rl.footer.cache=event.cache;print(`  tokens ${event.inputTokens??'?'} in / ${event.outputTokens??'?'} out · cost ${event.cost==null?'unknown'+(event.estimatedCost!=null?` · estimate ceiling $${event.estimatedCost.toFixed(6)}`:''):'$'+event.cost.toFixed(6)}`);}
+  else if(event.type==='usage'&&!options.json){refreshDashboard().catch(()=>{});if(rl&&!event.agentId&&event.sessionId===session.id&&event.model===model)rl.footer.cache=event.cache;}
 
  }});
 
@@ -315,7 +321,8 @@ export async function run(args=process.argv.slice(2)){
 
    else if(result.content&&result.content!==lastPrinted&&session.id===currentSession.id&&groupControl?.tab!=='group')rendered(rl?starAnswer(terminalText(result.content)):result.content);
 
-   if(result.parked)print('Work parked with saved progress. Review /attention; no model requests continue while waiting.');
+   if(!options.json&&result.usage)print(`  ${result.usage.inputTokens??'?'} in / ${result.usage.outputTokens??'?'} out | ${result.usage.cost==null?'cost unknown':'$'+result.usage.cost.toFixed(4)}`);
+   if(result.parked){print('Work parked with saved progress. Review /attention; no model requests continue while waiting.');if(options.prompt!==undefined)process.exitCode=2;}
    if(result.error)process.exitCode=1;
 
   }finally{personalTurns.delete(currentSession.id);busy=personalTurns.size>0||Boolean(groupControl?.activeCount);if(!busy)rl?.stopWorking();await refreshDashboard();}
@@ -331,21 +338,23 @@ export async function run(args=process.argv.slice(2)){
  async function setMode(value){if(!['build','plan'].includes(value))throw Error('Choose build or plan');mode=value;if(value==='build'&&permissions==='read-only')permissions='ask';if(rl){rl.permissions=permissions;}if(rl){rl.mode=mode;rl.render();}await store.writeSettings({defaultMode:mode,permissions});}
 
  async function setPermissions(value){
-  if(!PERMISSIONS.includes(value))throw Error('Choose ask, auto or read-only');
+  if(!PERMISSIONS.includes(value))throw Error('Choose ask, auto, read-only or bypass');
   permissions=value;mode=value==='read-only'?'plan':'build';
   if(rl){rl.permissions=value;rl.mode=mode;rl.render();}
   await store.writeSettings({permissions:value,defaultMode:mode});
  }
- rl?.on('permissions',()=>{if(!busy&&rl.active?.history){const current=mode==='plan'?'read-only':permissions;setPermissions(PERMISSIONS[(PERMISSIONS.indexOf(current)+1)%PERMISSIONS.length]).catch(e=>print(e.message));}});
+ rl?.on('permissions',()=>{if(!busy&&rl.active?.history){const current=mode==='plan'?'read-only':permissions;setPermissions(['ask','auto','read-only'][(['ask','auto','read-only'].indexOf(current)+1)%3]).catch(e=>print(e.message));}});
  const menuContext={ui:rl,store,runtime,vault,project:()=>project,session:()=>session,mode:()=>mode,print,command:line=>command(line),select:value=>{model=value.model;mode=value.mode;if(rl)rl.mode=mode;},setPermissions};
  const setup=()=>popupSetup(menuContext);
  async function refreshDashboard(){
   if(!rl)return;
+  const dashboardSettings=await store.readSettings();
+  rl.footer.executionLabel=dashboardSettings.executionProfiles?.[project.id]?.mode==='docker'?'Docker shell copy':'no sandbox';
   const messages=(await store.getSession(session.id)).messages;
   const projection=(await store.records('events',{projectId:project.id,type:'context_projection'})).filter(e=>e.data.sessionId===session.id&&!e.data.agentId).at(-1)?.data;
   const groupDashboard=groupControl?.dashboard();if(groupDashboard){rl.dashboard=groupDashboard;rl.footer.model='shared chat · owner-local model pool';rl.footer.cache=null;rl.footer.cacheVisible=false;if(rl.active?.history)rl.render();return;}
-  const savedUsage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage),totalTokens=savedUsage.length&&savedUsage.every(u=>u.inputTokens!=null&&u.outputTokens!=null)?savedUsage.reduce((n,u)=>n+u.inputTokens+u.outputTokens,0):null;rl.footer.model=(model||'select /model')+(totalTokens!=null?' · '+totalTokens+' tokens':'');rl.footer.cache=latestCache(messages,model);rl.footer.cacheVisible=(await store.readSettings()).cacheTimer!==false;
-  rl.dashboard=dashboardRows({messages,model,settings:await store.readSettings(),projection:projection||lastProjection,mcps:(await runtime.listMcp()).filter(m=>!m.projectId||m.projectId===project.id)});
+  const savedUsage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage),totalTokens=savedUsage.length&&savedUsage.every(u=>u.inputTokens!=null&&u.outputTokens!=null)?savedUsage.reduce((n,u)=>n+u.inputTokens+u.outputTokens,0):null;rl.footer.model=model||'select /model';rl.footer.cache=latestCache(messages,model);rl.footer.cacheVisible=dashboardSettings.cacheTimer!==false;
+  rl.dashboard=dashboardRows({messages,model,settings:dashboardSettings,projection:projection||lastProjection,mcps:(await runtime.listMcp()).filter(m=>!m.projectId||m.projectId===project.id)});
   if(rl.active?.history)rl.render();
  }
  let menuBusy=false;
@@ -394,13 +403,15 @@ export async function run(args=process.argv.slice(2)){
 
  const cacheCommand=cacheCommands({store,print,session:()=>session,model:()=>model,setVisible:visible=>{if(rl){rl.footer.cacheVisible=visible;rl.refreshFooter();}}});
  const freeCommand=freeCommands({store,runtime,print,getCredential:id=>process.env[providerCatalog()[id]?.keyEnv]||vault.get(id),selectModel:value=>{model=value;},confirm:async text=>rl?/^y(?:es)?$/i.test((await rl.question(text+' [y/N]')).trim()):false});
- async function command(line){
+ const guidedControl=guidedCommands({...menuContext,dispatch:line=>command(line,{guided:false})});
+ async function command(line,{guided=true}={}){
 
   const space=line.indexOf(' '),name=(space<0?line:line.slice(0,space)).toLowerCase(),rest=space<0?'':line.slice(space+1).trim();
 
   if(name==='/exit'||name==='/quit'){closing=true;return;}
 
   if((personalTurns.size||groupControl?.activeCount)&&!['/tabs','/group','/history','/usage','/help','/exit','/quit','/attention','/perf','/health','/evidence','/history-search'].includes(name))throw Error('An agent is active. Switch tabs, send steering or cancel before changing configuration.');
+  if(guided&&await guidedControl(name,rest))return;
   if(await mcpPolicyControl.command(name,rest))return;
   if(await inspectorControl.command(name,rest))return;
   if(await attentionControl.command(name,rest))return;
@@ -420,7 +431,7 @@ export async function run(args=process.argv.slice(2)){
   if(name==='/setup'){if(!rl)throw Error('Setup needs an interactive terminal');return setup();}
   if(name==='/permissions'){
    if(rest){await setPermissions(rest);}
-   return print('Permissions: '+(mode==='plan'?'read-only':permissions)+'. Auto allows bounded project source/text writes and exact location/time commands; other execution, external calls and protected files ask. Shells are not sandboxed.');
+   return print('Permissions: '+(mode==='plan'?'read-only':permissions)+(permissions==='bypass'?'. Approval prompts bypassed for personal model actions, including shell execution. Runtime bounds still apply.':'. Auto allows bounded project source/text writes and exact location/time commands; other execution, external calls and protected files ask. Shells are not sandboxed.'));
   }
   if(name==='/commands'){
    const rows=await store.records('events',{projectId:project.id,type:'shell_command'});
@@ -541,7 +552,7 @@ export async function run(args=process.argv.slice(2)){
 
   if(name==='/mcp'){if(rest.startsWith('add '))return print(JSON.stringify(await runtime.addMcp(JSON.parse(rest.slice(4))),null,2));if(rest.startsWith('remove '))return print(JSON.stringify(await runtime.removeMcp(rest.slice(7))));if(rest.startsWith('connect '))return print(JSON.stringify(await runtime.connectMcp({id:rest.slice(8),sessionId:session.id}),null,2));return print(JSON.stringify(await runtime.listMcp(),null,2));}
 
-  if(name==='/agents')return print(JSON.stringify(await store.listAgents(project.id),null,2));
+  if(name==='/agents')return print(JSON.stringify(await reconcileTeamIntegration(store,project.id),null,2));
 
   if(name==='/team'){if(!rest)throw Error('Usage: /team goal');return chat(`Use delegate_team to propose a bounded team for this goal: ${rest}. Assign disjoint explicit file scopes and explain each role. Do not start before user approval.`);}
 
@@ -575,9 +586,8 @@ export async function run(args=process.argv.slice(2)){
 
   if(!rl)throw Error('Interactive --json requires -p "request".');
 
-  await accountControl.start();rendered(headerLines(rl.width).join('\n'));
+  await accountControl.start();rendered(headerLines(rl.width,{model:model||'Select a model',cwd:project.path}).join('\n'));
 
-  print(fg(PALETTE.dim,`Session ${session.id} · /model to select a provider · Esc cancels\n`));
   if((await store.readSettings()).onboardingVersion<2||!(await store.readSettings()).onboardingVersion){
    try{await setup();}catch(error){if(closing)return;print('Setup incomplete: '+error.message+'. Saved choices are retained. /setup retries the guide.');}
   }
@@ -592,7 +602,7 @@ export async function run(args=process.argv.slice(2)){
 
    const cost=usage.length&&usage.every(u=>u.cost!=null)?'$'+usage.reduce((n,u)=>n+u.cost,0).toFixed(4):'cost unknown';
 
-   rl.footer={cache:latestCache(messages,model),cacheVisible:(await store.readSettings()).cacheTimer!==false,cwd:project.path,model:(model||'select /model')+(tokens!=null?` · ${tokens} tokens · ${cost}`:'')};
+   rl.footer={cache:latestCache(messages,model),cacheVisible:(await store.readSettings()).cacheTimer!==false,cwd:project.path,model:model||'select /model'};
 
    if(rl){rl.chatTabs=groupControl.label();rl.setChatChannel(groupControl.channel());}
    await refreshDashboard();
