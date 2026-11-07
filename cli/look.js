@@ -1,3 +1,4 @@
+import {graphemes,cellWidth} from './text-width.js';
 import {cacheLabel} from '../server/runtime/cache.js';
 /**
  * The look of ANUS CLI 0.1.0 (github.com/anus-dev/anus, docs/assets/anus-screenshot.png):
@@ -82,7 +83,7 @@ export function paintGradient(line, width = line.length) {
 
 const ANSI = /\x1b\[[0-9;]*m/g;
 
-export const visibleWidth = (s) => [...s.replace(ANSI, '')].length;
+export const visibleWidth = (s) => cellWidth(s);
 
 /** Cut a colored line to `width` visible characters, keeping its color codes. */
 export function fit(line, width) {
@@ -94,10 +95,10 @@ export function fit(line, width) {
       out += part;
       continue;
     }
-    for (const ch of part) {
-      if (seen >= width) break;
+    for (const ch of graphemes(part)) {
+      const cells=cellWidth(ch);if (seen+cells > width) return `${out}\x1b[0m`;
       out += ch;
-      seen += 1;
+      seen += cells;
     }
   }
   return `${out}\x1b[0m`;
@@ -135,7 +136,7 @@ export function starAnswer(markdown) {
 export function boxUserMessage(markdown, width) {
   const text = String(markdown ?? '').trim();
   const border = (s) => fg(PALETTE.gray, s);
-  const inner = [...text].length + 2; // "> " + text
+  const inner = cellWidth(text) + 2; // "> " + text
   if (!text || text.includes('\n') || /[*_`[\]<>#|~\\]/.test(text) || inner + 4 > width)
     return `${border('>')} ${text}`;
   const w = Math.max(20, inner);

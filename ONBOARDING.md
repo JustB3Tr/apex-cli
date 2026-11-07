@@ -96,3 +96,10 @@ Press **F7** to paste into the chat or any popup field without submitting. Ctrl+
 Every popup supplies a short explanation and navigation hints. `/room join` takes a single invitation, including its server address. The owner uses `/room invite`, presses F6, and sends that code privately; their friend opens `/room join` and presses F7.
 
 `/room create` offers previously used collaboration servers and the current group before asking for a new address. The first administrator connection needs the HTTPS server address and owner token. An optional confirmation saves that token encrypted on this computer, so future room creation on the same server does not ask again. APEX does not provision a public server automatically. No server is started and no credentials are stored merely by opening the menu.
+
+
+## Popup help and small terminals
+
+Every popup has a short explanation. Press **F1** for the full scrollable explanation, then F1 or Esc to return without losing entered text. Arrow keys select options; typing filters them. Common commands appear first in `/help`. Examples in blank fields are hints, not automatic submitted values; explicitly offered defaults can be accepted with Enter.
+
+The vault graph switches to a compact note list in small windows. Resizing preserves the current draft. Messages that arrive while a menu is open are retained and displayed when you return to chat. Approval menus show the target, allow inspection of the exact request, and default to Deny.

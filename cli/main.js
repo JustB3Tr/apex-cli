@@ -1,3 +1,4 @@
+import {approvalDialog,approvalSummary} from './approval-ui.js';
 import {reconcileTeamIntegration} from '../server/git-project.js';
 import {guidedCommands} from './guided-commands.js';
 import {mcpPolicyCommands,MCP_POLICY_HELP} from './mcp-policy-commands.js';
@@ -271,7 +272,7 @@ export async function run(args=process.argv.slice(2)){
 
    approvalQueue=approvalQueue.then(async()=>{
 
-    print(`\nApproval: ${event.tool}\n${JSON.stringify(event.args,null,2)}`);
+    if(!rl)print(`\nApproval: ${event.tool}\n${JSON.stringify(event.args,null,2)}`);
 
     let approved=options.approve===true;
 
@@ -279,9 +280,9 @@ export async function run(args=process.argv.slice(2)){
      const approvalSession=await store.getSession(event.sessionId),approvalMode=approvalSession.messages.findLast(m=>m.role==='user')?.mode||mode;
      const policy=await autoPermission({tool:event.tool,args:event.args,root:project.path,mode:approvalMode,permissions:event.sessionId!==session.id?'ask':permissions});
      await store.saveRecord('events',{type:'permission_decision',projectId:project.id,sessionId:session.id,data:{tool:event.tool,...policy}});
-     if(policy.decision==='allow'){approved=true;print('Auto approved: '+policy.reason);}
+     if(policy.decision==='allow'){approved=true;print('Auto allowed: '+approvalSummary(event.tool,event.args));}
      else if(policy.decision==='deny'){approved=false;print('Denied: '+policy.reason);}
-     else{approved=await rl.dialog({title:'Allow '+event.tool+'?',description:'Agent chat '+event.sessionId+'. Local permission only.',items:[{value:false,label:'Deny'},{value:true,label:'Allow this action'}]})===true;}
+     else{approved=await approvalDialog(rl,event,{projectPath:project.path});}
     }
 
     else if(!approved)print('Denied: non-interactive mode requires explicit --approve.');
@@ -292,7 +293,7 @@ export async function run(args=process.argv.slice(2)){
 
   }else if(event.type==='activity'){rl?.setActivity(event.label);}
   else if(event.type==='delta'&&event.partial){if(event.sessionId===session.id&&(!groupControl||groupControl.tab==='personal')){const id=event.sessionId+':'+(event.agentId||'main'),text=(livePreviews.get(id)||'')+event.text;livePreviews.set(id,text.slice(-1200));rl?.setLiveResponse(text);rl?.setActivity('Receiving response · '+(event.streamedChars||0)+' characters');}}
-  else if(event.type==='verification'&&!options.json&&event.sessionId===session.id&&(event.checks||event.edits)){print('Evidence: '+event.statement+' /evidence '+event.jobId);}
+  else if(event.type==='verification'&&!options.json&&event.sessionId===session.id&&(event.checks||event.edits)){print(event.checks?'Checks: '+event.statement+' · /handoff':event.edits+' edits · Checks not run · /handoff');}
   else if(event.type==='delta'&&!options.json&&(!groupControl||groupControl.tab==='personal')&&event.sessionId===session.id){livePreviews.delete(event.sessionId+':'+(event.agentId||'main'));rl?.setLiveResponse('');rendered('\n'+(rl?starAnswer(terminalText((event.agentId?'agent '+event.agentId.slice(0,8)+': ':'')+event.text)):`APEX > ${event.text}`));lastPrinted=event.text;}
 
   else if(event.type==='agent')print(`[${event.agent.name}] ${event.agent.status} · ${event.agent.scope?.join(', ')}`);

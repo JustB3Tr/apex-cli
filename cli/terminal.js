@@ -9,15 +9,8 @@ import {terminalText} from './output.js';
 import {graphRows} from './vault-graph-view.js';
 import {fg,PALETTE,footerLine,workingLine,completionLine,PHRASES,fit,bold,visibleWidth} from './look.js';
 
-const segments=new Intl.Segmenter(undefined,{granularity:'grapheme'});
-export const graphemes=text=>Array.from(segments.segment(text),s=>s.segment);
-export function cellWidth(text){
- return graphemes(stripVTControlCharacters(text)).reduce((n,ch)=>{
-  const cp=ch.codePointAt(0);
-  if(/[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(ch))return n+2;
-  return n+(cp>=0x1100&&(cp<=0x115f||cp>=0x2e80&&cp<=0xa4cf||cp>=0xac00&&cp<=0xd7a3||cp>=0xf900&&cp<=0xfaff||cp>=0xfe10&&cp<=0xfe6f||cp>=0xff00&&cp<=0xff60||cp>=0x20000)?2:1);
- },0);
-}
+import {graphemes,cellWidth,wrapCells,wrapAnsiCells} from './text-width.js';
+export {graphemes,cellWidth} from './text-width.js';
 export function inputWindow(text,cursor,capacity){
  const chars=graphemes(text);cursor=Math.max(0,Math.min(cursor,chars.length));let start=cursor,end=cursor,used=0;
  while(start>0&&used+cellWidth(chars[start-1])<=capacity-1)used+=cellWidth(chars[--start]);
@@ -30,7 +23,7 @@ const clean=text=>stripVTControlCharacters(text).replace(/[\x00-\x1f\x7f-\x9f]/g
 export class TerminalUI extends EventEmitter{
  constructor(input,output,{clipboard=systemClipboard()}={}){
   super();this.clipboard=clipboard;this.input=input;this.output=output;this.history=[];this.footer={cwd:'',model:''};this.mode='build';this.cursorRow=0;this.active=null;this.stopped=false;this.pasteSerial=0;this.motion=process.env.APEX_REDUCED_MOTION==='1'?'reduced':process.env.TERM==='dumb'?'off':'full';this.frame=0;
-  this.keyInput=new PassThrough();this.decoder=new StringDecoder('utf8');this.inputBuffer='';emitKeypressEvents(this.keyInput);this.onKey=(text,key)=>this.key(text,key||{});this.onResize=()=>{if(this.active)this.render();};
+  this.keyInput=new PassThrough();this.decoder=new StringDecoder('utf8');this.inputBuffer='';emitKeypressEvents(this.keyInput);this.onKey=(text,key)=>this.key(text,key||{});this.onResize=()=>{if(this.overlayDepth){this.overlayResized=true;if(this.active)this.render();}else this.redrawScreen();};
   this.onData=chunk=>{clearTimeout(this.inputTimer);this.inputBuffer+=typeof chunk==='string'?chunk:this.decoder.write(chunk);this.processInput();};input.on('data',this.onData);
   this.statusTimer=setInterval(()=>{if(this.active&&this.drawn&&this.footer.cache&&this.footer.cacheVisible!==false)this.refreshFooter();},1000);this.statusTimer.unref();
   this.keyInput.on('keypress',this.onKey);output.on('resize',this.onResize);this.previousRaw=Boolean(input.isRaw);input.setRawMode?.(true);input.resume();output.write('\x1b[?2004h');
@@ -43,7 +36,7 @@ export class TerminalUI extends EventEmitter{
    const position=this.inputBuffer.match(/^\x1b\[\??(\d+);(\d+)R/),mouse=this.inputBuffer.match(/^\x1b\[<(\d+);(\d+);(\d+)([Mm])/);
    if(this.pasting===undefined&&position){this.inputScreenRow=Number(position[1]);this.inputBuffer=this.inputBuffer.slice(position[0].length);continue;}
    if(this.pasting===undefined&&mouse){this.handleMouse(Number(mouse[1]),Number(mouse[2]),Number(mouse[3]),mouse[4]==='m');this.inputBuffer=this.inputBuffer.slice(mouse[0].length);continue;}
-   if(/^\x1b(?:\[(?:[<?]?[0-9;]*)?)?$/.test(this.inputBuffer)){this.inputTimer=setTimeout(()=>{this.keyInput.write(this.inputBuffer);this.inputBuffer='';},40);return;}
+   if(/^\x1b(?:\[(?:[<?]?[0-9;]*)?)?$/.test(this.inputBuffer)){this.inputTimer=setTimeout(()=>{const pending=this.inputBuffer;this.inputBuffer='';if(pending==='\x1b')this.key('',{name:'escape',sequence:pending});else this.keyInput.write(pending);},40);return;}
    // Send one escape sequence at a time so bracketed-paste state is current.
    const sequence=this.inputBuffer.match(/^\x1b\[[0-9;?]*[A-Za-z~]/)?.[0]||this.inputBuffer.slice(0,2);
    this.keyInput.write(sequence);this.inputBuffer=this.inputBuffer.slice(sequence.length);
@@ -54,35 +47,65 @@ export class TerminalUI extends EventEmitter{
  async withOverlay(fn){
   if(this.overlayDepth)return fn();
   if(this.active&&!this.active.history)throw Error('Another prompt is active');
-  const suspended=this.active;this.clear();this.active=null;this.stopWorking();this.overlayDepth=1;
+  const suspended=this.active,working=this.started?{started:this.started,frame:this.frame}:null;this.clear();this.active=null;this.stopWorking();const workEpoch=this.workEpoch;this.overlayDepth=1;
   this.output.write('\x1b[?1049h\x1b[2J');
-  try{return await fn();}finally{this.clear();this.active=null;this.overlayDepth=0;this.mouse(false);this.output.write('\x1b[?1049l');if(!this.stopped){this.active=suspended;if(suspended)this.render();}else suspended?.reject(Error('Terminal closed'));}
+  try{return await fn();}finally{this.clear();this.active=null;this.overlayDepth=0;this.mouse(false);this.output.write('\x1b[?1049l');for(const entry of this.overlayWrites||[])this.write(entry.value,{trusted:entry.trusted});this.overlayWrites=[];if(!this.stopped){this.active=suspended;if(working&&this.workEpoch===workEpoch)this.startWorking({...working,activity:this.activity});if(this.overlayResized){this.overlayResized=false;this.redrawScreen();}else if(suspended)this.render();}else suspended?.reject(Error('Terminal closed'));}
  }
- async dialog({title,description='',items,input=false,secret=false,placeholder='',allowCustom=false,copyValue}={}){
+ async dialog({title,description='',items,input=false,secret=false,placeholder='',allowCustom=false,copyValue,defaultValue}={}){
   description ||= menuHelp(title,{secret,items});
-  if(!this.overlayDepth)return this.withOverlay(()=>this.dialog({title,description,items,input,secret,placeholder,allowCustom,copyValue}));
-  return this.question('',{secret,dialog:{title,description,items,input,placeholder,allowCustom,copyValue}});
+  if(!this.overlayDepth)return this.withOverlay(()=>this.dialog({title,description,items,input,secret,placeholder,allowCustom,copyValue,defaultValue}));
+  return this.question('',{secret,dialog:{title,description,items,input,placeholder,allowCustom,copyValue,defaultValue}});
  }
  async vaultGraph(graph,state={}){if(!this.overlayDepth)return this.withOverlay(()=>this.vaultGraph(graph,state));return this.question('',{dialog:{graph,state:{selection:0,zoom:1,panX:0,panY:0,query:'',privateVisible:true,...state}}});}
- renderVaultGraph(){const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(12,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\r\n'));this.drawn=false;this.mouse(false);}
- dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const terms=a.text.toLowerCase().split(/\s+/).filter(Boolean);return a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+(item.description||'')).toLowerCase().includes(term)));}
+ renderVaultGraph(){if(this.tinyScreen()){this.renderTinyScreen();return;}const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(4,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\r\n'));this.drawn=false;this.mouse(false);}
+ dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const terms=this.expanded().toLowerCase().split(/\s+/).filter(Boolean);return a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+(item.description||'')).toLowerCase().includes(term)));}
  mouse(enabled){if(this.mouseEnabled===enabled)return;this.mouseEnabled=enabled;this.output.write(enabled?'\x1b[?1000h\x1b[?1006h':'\x1b[?1000l\x1b[?1006l');}
+ tinyScreen(){return (this.output.rows||24)<6||(this.output.columns||80)<12;}
+ renderTinyScreen(){const width=Math.max(1,(this.output.columns||80)-1),lines=['APEX: enlarge terminal','Esc returns without selecting'].slice(0,this.output.rows||24);this.output.write('\x1b[2J\x1b[H'+lines.map(line=>fit(line,width)).join('\r\n'));this.dialogBounds={left:1,right:width,top:1,bottom:lines.length};this.dialogHits=[];this.drawn=false;this.mouse(false);}
  renderDialog(){
-  const a=this.active,d=a.dialog,w=Math.min(76,this.width),inner=Math.max(1,w-4),items=this.dialogItems(),selected=Math.min(a.selection||0,Math.max(0,items.length-1));a.selection=selected;
-  const description=[];for(const word of clean(d.description||'').split(/\s+/)){if(!word)continue;const last=description.length-1;if(last<0||cellWidth(description[last]+' '+word)>inner)description.push(word);else description[last]+=' '+word;}
-  const helpLines=description.slice(0,3);
-  const count=Math.max(1,Math.min(7,(this.output.rows||24)-10-helpLines.length)),start=Math.max(0,selected-count+1),rows=items.slice(start,start+count);
-  const editorCapacity=Math.max(1,inner-(d.items?8:2)),editorDisplay=a.secret?'':this.display(a.text),editorBefore=a.secret?'':this.display(graphemes(a.text).slice(0,a.cursor).join('')),editor=inputWindow(editorDisplay,graphemes(editorBefore).length,editorCapacity);
-  const lines=[bold(fg(PALETTE.purple,clean(d.title))),...helpLines.map(line=>fg(PALETTE.dim,line)),'',fg(PALETTE.cyan,(d.items?'Search: ':'> '))+(a.secret?(a.text?'[hidden]':''):clean(editor.text)||fg(PALETTE.dim,d.placeholder)),...(d.items?['',...rows.map((item,i)=>(start+i===selected?fg(PALETTE.purple,'› '):'  ')+clean(item.label)+(item.description?fg(PALETTE.dim,' · '+clean(item.description)):'')),...(!items.length?[fg(PALETTE.dim,d.allowCustom?'Enter uses this exact ID':'No matches')]:[])]:[]),'',fg(PALETTE.dim,this.clipboardNotice||(d.items?'↑↓ choose · Enter select · Esc back · F6 copy':'Enter continue · Esc back · F7 paste'))];
-  const top=Math.max(1,Math.floor(((this.output.rows||24)-lines.length-2)/2)),left=Math.max(1,Math.floor(((this.output.columns||80)-w)/2)+1),border=s=>fg(PALETTE.gray,s),box=[border('╭'+'─'.repeat(w-2)+'╮'),...lines.map(line=>border('│ ')+fit(line,inner)+' '.repeat(Math.max(0,inner-visibleWidth(fit(line,inner))))+border(' │')),border('╰'+'─'.repeat(w-2)+'╯')];
+  if(this.tinyScreen()){this.renderTinyScreen();return;}
+  const a=this.active,d=a.dialog,w=Math.min(76,this.width),inner=Math.max(1,w-4),height=Math.max(6,this.output.rows||24),items=this.dialogItems();
+  a.selection=Math.min(a.selection||0,Math.max(0,items.length-1));
+  const border=s=>fg(PALETTE.gray,s),dim=s=>fg(PALETTE.dim,s),title=bold(fg(PALETTE.purple,clean(d.title)));
+  let lines=[],inputIndex,visibleRows=[];
+  if(a.helpExpanded){
+   const text=wrapCells(clean(d.description)+' '+(d.items?'Type to filter the choices, then use Up/Down and Enter.':'Type or paste a value, then press Enter. Hidden fields are never copied.')+' F6 copies your draft or choice. F7 pastes without submitting. F1 or Esc returns to your form.',inner),count=Math.max(1,height-6);
+   a.helpScroll=Math.max(0,Math.min(a.helpScroll||0,Math.max(0,text.length-count)));
+   lines=[title,...text.slice(a.helpScroll,a.helpScroll+count),dim(inner<34?'F1/Esc back':'↑↓ scroll · F1/Esc back')];
+  }else{
+   const description=wrapCells(clean(d.description||''),inner),helpLines=description.slice(0,height>=18?2:height>=12?1:0);
+   lines=[title,...helpLines.map(dim)];if(height>=16)lines.push('');
+   inputIndex=lines.length;
+   const prefix=d.items?(inner>=24?'Search: ':'Find: '):'> ',capacity=Math.max(1,inner-cellWidth(prefix)),display=a.secret?'':this.display(a.text),before=a.secret?'':this.display(graphemes(a.text).slice(0,a.cursor).join('')),editor=inputWindow(display,graphemes(before).length,capacity);
+   lines.push(fg(PALETTE.cyan,prefix)+(a.secret?(a.text?'[hidden]':dim(d.defaultValue??d.placeholder)):clean(editor.text)||dim(d.defaultValue??d.placeholder)));
+   const hint=inner<58?(d.items?'↑↓ Enter Esc F1':'Enter Esc F1'):(d.items?'↑↓ choose · Enter select · Esc back · F1 help':'Enter continue · Esc back · F1 help');
+   const footer=[dim(this.clipboardNotice||hint),...(height>=14?[dim('F6 copy · F7 paste')]:[])];
+   const selected=items[a.selection],details=height>=22&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,2):[];
+   if(d.items){
+    if(height>=14)lines.push('');
+    const count=Math.max(1,Math.min(7,height-2-lines.length-footer.length-details.length-(details.length?1:0))),start=Math.max(0,Math.min(a.selection-count+1,Math.max(0,items.length-count))),rows=items.slice(start,start+count);
+    visibleRows=rows.map((item,i)=>({item,line:lines.length+i}));
+    lines.push(...rows.map((item,i)=>(start+i===a.selection?fg(PALETTE.purple,'› '):'  ')+clean(item.label)));
+    if(!items.length)lines.push(dim(d.allowCustom?'Enter uses this exact ID':'No matches. Clear search to try again.'));
+    if(details.length)lines.push('',...details.map(dim));
+    this.dialogRange={start,end:start+rows.length,total:items.length};
+   }
+   lines.push(...footer);
+   this.dialogEditor={prefix:cellWidth(prefix),cursor:editor.cursor};
+  }
+  lines=lines.slice(0,Math.max(1,height-2));
+  const top=Math.max(1,Math.floor((height-lines.length-2)/2)+1),left=Math.max(1,Math.floor(((this.output.columns||80)-w)/2)+1),box=[border('╭'+'─'.repeat(w-2)+'╮'),...lines.map(line=>{const clipped=fit(line,inner);return border('│ ')+clipped+' '.repeat(Math.max(0,inner-visibleWidth(clipped)))+border(' │');}),border('╰'+'─'.repeat(w-2)+'╯')];
   this.output.write('\x1b[2J'+box.map((line,i)=>`\x1b[${top+i};${left}H`+line).join(''));
-  const inputIndex=2+helpLines.length;this.output.write(`\x1b[${top+inputIndex+1};${Math.min(left+w-3,left+2+(d.items?8:2)+editor.cursor)}H`);
-  this.dialogHits=rows.map((item,i)=>({row:top+inputIndex+3+i,item}));this.mouse(Boolean(d.items));this.drawn=false;
+  if(inputIndex!==undefined)this.output.write(`\x1b[${top+inputIndex+1};${Math.min(left+w-3,left+2+this.dialogEditor.prefix+this.dialogEditor.cursor)}H`);
+  else this.output.write(`\x1b[${top+lines.length};${left+2}H`);
+  this.dialogBounds={left,right:left+w-1,top,bottom:top+box.length-1};
+  this.dialogHits=visibleRows.filter(r=>r.line<lines.length).map(r=>({row:top+r.line+1,item:r.item}));this.mouse(Boolean(d.items)&&!a.helpExpanded);this.drawn=false;
  }
+
  finishDialog(value){const a=this.active;this.active=null;this.mouse(false);a.resolve(value);}
  handleMouse(button,x,y,release=false){
   if(button!==0||release)return;
-  if(this.active?.dialog){const hit=this.dialogHits?.find(h=>h.row===y);if(hit)this.finishDialog(hit.item.value);return;}
+  if(this.active?.dialog){const hit=x>=this.dialogBounds?.left&&x<=this.dialogBounds?.right?this.dialogHits?.find(h=>h.row===y):null;if(hit)this.finishDialog(hit.item.value);return;}
   if(this.active?.history&&this.chatTabs&&this.inputScreenRow&&this.inputScreenRow+2===y){this.emit('tabs');return;}
   if(this.active?.history&&this.expandedLayout&&this.inputScreenRow){const hit=this.dashboardHits?.find(h=>this.inputScreenRow+h.offset===y);if(hit)this.emit('mcp',hit.id);}
  }
@@ -122,8 +145,16 @@ export class TerminalUI extends EventEmitter{
   }else this.insert(a.secret&&!a.preserveWhitespace?text.trim():text);
   this.render();
  }
+ rememberOutput(text){this.screenHistory||=[];this.screenHistory.push(text);let total=this.screenHistory.reduce((n,s)=>n+s.length,0);while(total>262144&&this.screenHistory.length>1)total-=this.screenHistory.shift().length;}
+ redrawScreen(){
+  if(this.stopped)return;this.drawn=false;this.cursorRow=0;this.workingDrawn=false;this.inputScreenRow=null;
+  const room=Math.max(0,(this.output.rows||24)-8),logical=(this.screenHistory||[]).join('').split(/\r?\n/);if(logical.at(-1)==='')logical.pop();const history=logical.flatMap(line=>wrapAnsiCells(line,this.width));
+  this.output.write('\x1b[2J\x1b[H'+(room?history.slice(-room):[]).join('\r\n')+'\x1b[0m'+(room&&history.length?'\r\n':''));
+  if(this.active)this.render();else if(this.started)this.drawWorking();
+ }
  write(value='',{trusted=false}={}){
-  this.clear();this.clearWorking();this.output.write((trusted?String(value):terminalText(value)).replace(/\r?\n/g,'\r\n')+'\r\n');
+  if(this.overlayDepth){(this.overlayWrites||=[]).push({value,trusted});return;}
+  this.clear();this.clearWorking();const text=(trusted?String(value):terminalText(value)).replace(/\r?\n/g,'\r\n')+'\r\n';this.rememberOutput(text);this.output.write(text);
   if(this.active)this.render();else if(this.timer)this.drawWorking();
  }
  setChatChannel(id){
@@ -135,7 +166,7 @@ export class TerminalUI extends EventEmitter{
  }
  async question(label='',{history=false,secret=false,preserveWhitespace=false,dialog}={}){
   if(this.stopped)throw Error('Terminal closed');if(this.active)throw Error('Another prompt is active');
-  this.clearWorking();if(label)this.output.write(terminalText(label)+'\n');
+  this.clearWorking();if(label){const text=terminalText(label)+'\r\n';this.rememberOutput(text);this.output.write(text);}
   return new Promise((resolve,reject)=>{this.clipboardNotice='';this.active={text:'',cursor:0,resolve,reject,history:history&&!secret,secret,preserveWhitespace,dialog,pastes:new Map(),index:this.history.length,draft:''};this.render();});
  }
  cancelQuestion(){const a=this.active;if(!a)return;this.clear();this.active=null;a.resolve('');}
@@ -152,12 +183,15 @@ export class TerminalUI extends EventEmitter{
   if(key.ctrl&&key.name==='c'){this.emit('SIGINT');return;}
   if(!this.active){if(key.name==='escape'){if(this.finishCelebration)this.finishCelebration();else this.emit('cancel');}return;}
   const a=this.active,chars=graphemes(a.text),shell=a.history&&a.text.startsWith('!'),start=shell?1:0;
+  if(a.dialog&&this.tinyScreen()){if(key.name==='escape')this.finishDialog(null);return;}
+  if(a.dialog&&!a.dialog.graph&&key.name==='f1'){a.helpExpanded=!a.helpExpanded;a.helpScroll=0;this.render();return;}
+  if(a.dialog&&a.helpExpanded){if(key.name==='escape'){a.helpExpanded=false;}else if(['up','down','pageup','pagedown'].includes(key.name))a.helpScroll=Math.max(0,(a.helpScroll||0)+(['up','pageup'].includes(key.name)?-1:1)*(key.name.startsWith('page')?5:1));this.render();return;}
   if(a.dialog?.graph){const s=a.dialog.state,selected=this.graphSelection?.selected;if(key.name==='escape'){this.finishDialog(null);return;}if(['return','enter'].includes(key.name)){this.finishDialog({node:selected,state:s});return;}if(key.ctrl&&key.name==='p')s.privateVisible=!s.privateVisible;else if(key.name==='down'||key.name==='tab'&&!key.shift)s.selection=(s.selection+1)%Math.max(1,this.graphSelection.candidates.length);else if(key.name==='up'||key.name==='tab'&&key.shift)s.selection=(s.selection-1+this.graphSelection.candidates.length)%Math.max(1,this.graphSelection.candidates.length);else if(text==='+')s.zoom=Math.min(8,s.zoom*1.2);else if(text==='-')s.zoom=Math.max(.3,s.zoom/1.2);else if(text==='0'){s.zoom=1;s.panX=s.panY=0;}else if(key.meta&&['w','a','s','d'].includes(key.name)){s.panX+=key.name==='a'?-80:key.name==='d'?80:0;s.panY+=key.name==='w'?-80:key.name==='s'?80:0;}else if(key.name==='backspace'){s.query=s.query.slice(0,-1);s.selection=0;}else if(text&&!key.ctrl&&!key.meta){s.query+=clean(text);s.query=s.query.slice(0,100);s.selection=0;}this.render();return;}
   if(a.dialog){
    const items=this.dialogItems();
    if(key.name==='escape'){this.finishDialog(null);return;}
    if(['up','down'].includes(key.name)&&a.dialog.items){a.selection=((a.selection||0)+(key.name==='up'?-1:1)+Math.max(1,items.length))%Math.max(1,items.length);this.render();return;}
-   if(['return','enter'].includes(key.name)){if(!a.dialog.items)this.finishDialog(this.expanded()||a.dialog.placeholder||'');else if(items.length)this.finishDialog(items[a.selection||0].value);else if(a.dialog.allowCustom&&a.text.trim())this.finishDialog(a.text.trim());return;}
+   if(['return','enter'].includes(key.name)){if(!a.dialog.items)this.finishDialog(this.expanded()||String(a.dialog.defaultValue??''));else if(items.length)this.finishDialog(items[a.selection||0].value);else if(a.dialog.allowCustom&&this.expanded().trim())this.finishDialog(this.expanded().trim());return;}
    if(key.name==='tab')return;
   }
   if(a.history&&key.ctrl&&key.name==='g'){this.emit('tabs');return;}
@@ -171,7 +205,7 @@ export class TerminalUI extends EventEmitter{
   if(key.name==='tab'&&key.shift){this.emit('mode');return;}
   if(key.name==='return'||key.name==='enter'){
    const answer=this.expanded(),display=this.display(shell?a.text.slice(1):a.text);this.lastSubmission={pasted:[...a.pastes.keys()].some(marker=>a.text.includes(marker))};this.clear();this.active=null;if(a.history&&answer.trim())this.history.push(answer);
-   this.output.write(fg(PALETTE.gray,shell?'! ':'> ')+(a.secret?'[credential hidden]':display)+'\r\n');a.resolve(answer);return;
+   const submitted=fg(PALETTE.gray,shell?'! ':'> ')+(a.secret?'[credential hidden]':display)+'\r\n';this.rememberOutput(submitted);this.output.write(submitted);a.resolve(answer);return;
   }
   if(key.ctrl&&key.name==='d'){if(!a.text)this.close();return;}
   if(key.name==='left')a.cursor=Math.max(start,a.cursor-1);
@@ -203,14 +237,14 @@ export class TerminalUI extends EventEmitter{
   const a=this.active;if(!a)return;
   try{const value=await this.clipboard.read();if(this.active===a&&!this.stopped){this.clipboardNotice='';this.insertPaste(value);}}catch{if(this.active===a){this.clipboardNotice='Clipboard unavailable; use terminal paste';this.render();}}
  }
- startWorking(){this.stopWorking();this.started=Date.now();this.activity=null;this.frame=0;if(this.motion!=='off'){this.timer=setInterval(()=>{this.frame++;if(!this.active)this.drawWorking();},this.motion==='full'?140:1000);this.timer.unref();}this.drawWorking();}
+ startWorking({started=Date.now(),activity=null,frame=0}={}){this.stopWorking();this.started=started;this.activity=activity;this.frame=frame;if(this.motion!=='off'){this.timer=setInterval(()=>{this.frame++;if(!this.active)this.drawWorking();},this.motion==='full'?140:1000);this.timer.unref();}this.drawWorking();}
  setLiveResponse(text){this.liveText=String(text||'').slice(-1200);this.scheduleProgress();}
  scheduleProgress(){if(this.progressTimer||this.stopped)return;this.progressTimer=setTimeout(()=>{this.progressTimer=null;if(this.active?.history)this.render();else if(this.started)this.drawWorking();},60);this.progressTimer.unref();}
  setActivity(label){this.activity=clean(String(label)).slice(0,160);this.scheduleProgress();}
  setMotion(value){if(!['full','reduced','off'].includes(value))throw Error('Choose full, reduced or off');this.motion=process.env.TERM==='dumb'?'off':value;}
  clearWorking(){if(this.workingDrawn){this.output.write('\r\x1b[J');this.workingDrawn=false;}}
  drawWorking(){if(this.active||this.stopped)return;this.clearWorking();const seconds=Math.floor((Date.now()-this.started)/1000),dashboard=this.expandedLayout?(this.dashboard||[]):[];this.output.write(workingLine(this.activity||PHRASES[Math.floor(seconds/12)%PHRASES.length],seconds,this.width,this.frame,this.motion)+(dashboard.length?'\n'+dashboard.map(d=>fit(terminalText(d.text),this.width)).join('\n')+`\x1b[${dashboard.length}A\r`:''));this.workingDrawn=true;}
- stopWorking(){clearInterval(this.timer);this.timer=null;this.started=null;this.clearWorking();}
+ stopWorking(){this.workEpoch=(this.workEpoch||0)+1;clearInterval(this.timer);this.timer=null;this.started=null;this.clearWorking();}
  async celebrate({title='Complete',detail=''}){
   if(this.stopped)return;if(this.active)throw Error('Cannot animate over an active prompt');this.stopWorking();
   if(this.motion==='full'&&this.output.isTTY!==false){await new Promise(resolve=>{let frame=0;const finish=()=>{clearInterval(this.celebrationTimer);this.celebrationTimer=null;this.finishCelebration=null;this.clearWorking();resolve();};this.finishCelebration=finish;const draw=()=>{if(this.stopped)return finish();this.clearWorking();this.output.write(completionLine(title,frame++,this.width));this.workingDrawn=true;if(frame>6)finish();};draw();this.celebrationTimer=setInterval(draw,90);});}

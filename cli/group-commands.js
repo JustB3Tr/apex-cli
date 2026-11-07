@@ -35,12 +35,12 @@ export function groupCommands(c){
  async function open(){activeRoom=await room();tab='group';c.ui?.setChatChannel('group:'+activeRoom);const board=await control.view(activeRoom);for(const row of board.messages.slice(-30)){shown.add(row.id);c.print(`${row.data.role==='assistant'?'APEX':board.members.find(m=>m.id===row.sender)?.name||row.sender.slice(0,8)}: ${row.data.content}`);}c.print('GROUP · ordinary text talks to people · @apex asks an opted-in agent · /tabs switches');start();await sync();}
  async function pool(){
   const roomId=await room(),old=(await c.store.record('rooms',roomId)).group||{},ui=c.ui;if(!ui)throw Error('Use /group pool JSON with explicit caps');
-  const model=await ui.dialog({title:'Your group agent',description:'Your key stays here. Active members may call this allowance with @apex.',input:true,placeholder:old.model||c.model()});if(!model)return;
+  const model=await ui.dialog({title:'Your group agent',description:'Your key stays here. Active members may call this allowance with @apex.',input:true,defaultValue:old.model||c.model()});if(!model)return;
   const mode=await ui.dialog({title:'What may it do?',items:[{value:'plan',label:'Plan · inspect and answer'},{value:'build',label:'Build · isolated Git branch and file scopes'}]});if(!mode)return;
-  const total=await ui.dialog({title:'Total allowance in USD',input:true,placeholder:String(old.maxUSD||0)});if(total===null)return;
-  const turn=await ui.dialog({title:'Maximum per @apex turn in USD',input:true,placeholder:String(old.turnUSD||0)});if(turn===null)return;
+  const total=await ui.dialog({title:'Total allowance in USD',input:true,defaultValue:String(old.maxUSD||0)});if(total===null)return;
+  const turn=await ui.dialog({title:'Maximum per @apex turn in USD',input:true,defaultValue:String(old.turnUSD||0)});if(turn===null)return;
   const multi=await ui.dialog({title:'Concurrent group agents?',description:'Each person owns their agent and approves its tools locally.',items:[{value:true,label:'Allow concurrent agents'},{value:false,label:'One group agent at a time'}]});if(multi===null)return;
-  let scope=[];if(mode==='build'){const entered=await ui.dialog({title:'Owned paths, comma separated',description:'Public relative paths. No overlaps; clean committed Git repository required.',input:true,placeholder:old.scope?.join(',')||'src/login'});if(!entered)return;scope=entered.split(',').map(x=>x.trim());}
+  let scope=[];if(mode==='build'){const entered=await ui.dialog({title:'Owned paths, comma separated',description:'Public relative paths. No overlaps; clean committed Git repository required.',input:true,defaultValue:old.scope?.join(','),placeholder:'src/login'});if(!entered)return;scope=entered.split(',').map(x=>x.trim());}
   await control.configure(roomId,{enabled:true,model,mode,maxUSD:Number(total),turnUSD:Number(turn),multiAgent:multi,scope});activeRoom=roomId;start();c.print('Group agent enabled with your explicit allowance. No key was shared.');await sync();
  }
  async function tabs(value){

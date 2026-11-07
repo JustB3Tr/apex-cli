@@ -48,7 +48,8 @@ export async function vaultSetupMenu(c){
 export async function spendingMenu(c){
  const cap=await c.ui.dialog({title:'Personal per-turn spending limit',description:'0 means no limit. API charges still apply.',items:[item(0,'No limit · 0'),item('custom','Set a USD limit')]});
  if(cap===null)return false;
- const value=cap==='custom'?Number(await field(c.ui,'USD per turn · 0 = no limit')):cap;
+ const entered=cap==='custom'?await field(c.ui,'USD per turn · 0 = no limit'):null;if(cap==='custom'&&!entered)return false;
+ const value=cap==='custom'?Number(entered):cap;
  if(!Number.isFinite(value)||value<0||value>1000)throw Error('Choose 0 through 1000 USD');
  await c.store.writeSettings({maxTurnUSD:value});return true;
 }

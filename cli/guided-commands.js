@@ -20,7 +20,7 @@ export function guidedCommands(c){
  async function run(name,rest){
 
   if(['/help','/menu'].includes(name)&&!rest){
-   const commands=(c.ui.commands||[]).filter(x=>!['/help','/menu'].includes(x.command));
+   const common=['/setup','/model','/permissions','/effort','/new','/resume','/room','/mcp','/vault','/usage'];const commands=(c.ui.commands||[]).filter(x=>!['/help','/menu'].includes(x.command)).sort((a,b)=>(common.includes(a.command)?common.indexOf(a.command):100)-(common.includes(b.command)?common.indexOf(b.command):100));
    const selected=await choose('Commands',commands.map(x=>item(x.command,x.command,x.description)));
    if(!await run(selected,''))await send(selected);return true;
   }
@@ -35,10 +35,7 @@ export function guidedCommands(c){
   if(name==='/vault'&&(['setup','init'].includes(rest)||!rest&&!(await c.store.getProject(c.project().id)).vaultPath)){if(c.mode()==='plan')throw Error('Switch to Build before setting up a vault');await vaultSetupMenu(c);return true;}
 
   if(name==='/room'&&['create','join'].includes(rest.trim())){
-   if(rest.trim()==='join'){
-    const proceed=await choose('Join a room',[item('join','Paste invitation','Your friend runs /room invite. The code includes the server address.'),item(null,'Back')]);
-    if(proceed)await send('/room join');return true;
-   }
+   if(rest.trim()==='join'){await send('/room join');return true;}
    const project=await c.store.getProject(c.project().id),room=project.roomId?await c.store.record('rooms',project.roomId):null;
    const settings=await c.store.readSettings(),saved=[...new Set([...(settings.roomServers||[]),...(await c.store.records('rooms',{})).map(r=>r.endpoint)].filter(Boolean))];
    const action=await choose('Create a room',[

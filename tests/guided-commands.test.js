@@ -65,15 +65,15 @@ test('disabled skills remain selectable for re-enabling without becoming model-v
 
 
 test('room create and join guide before dispatch and cancellation sends nothing',()=>fixture(async({store,project})=>{
- const answers=['create','https://hub.example','join',null],sent=[],titles=[];
+ const answers=['create','https://hub.example',null],sent=[],titles=[];
  const control=guidedCommands({store,project:()=>project,ui:{dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async line=>sent.push(line)});
- await control('/room','create');await control('/room','join');await control('/room','join');
- assert.deepEqual(sent,['/room create https://hub.example','/room join']);assert.ok(titles.includes('Create a room'));assert.ok(titles.includes('Join a room'));
+ await control('/room','create');await control('/room','join');await control('/room','create');
+ assert.deepEqual(sent,['/room create https://hub.example','/room join']);assert.ok(titles.includes('Create a room'));assert.ok(!titles.includes('Join a room')); // Joining goes straight to the private invitation field.
 }));
 
 
 test('command picker opens a setup menu instead of dumping help text',()=>fixture(async({store,project})=>{
- const answers=['/room','join','join'],sent=[],titles=[];const control=guidedCommands({store,project:()=>project,ui:{commands:[{command:'/room',description:'Rooms'}],dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async line=>sent.push(line)});
+ const answers=['/room','join'],sent=[],titles=[];const control=guidedCommands({store,project:()=>project,ui:{commands:[{command:'/room',description:'Rooms'}],dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async line=>sent.push(line)});
  await control('/menu');assert.equal(titles[0],'Commands');assert.equal(sent[0],'/room join');
 }));
 
