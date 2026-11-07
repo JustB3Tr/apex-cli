@@ -21,7 +21,7 @@ Validated locally on Windows, November 7, 2026. This is UI/runtime evidence, not
 | Joining requires one invitation field | Direct guided dispatch and actual private invitation popup |
 | Invitations can be copied without printing secrets | Real isolated local hub and clipboard capture |
 | Roblox setup avoids manual command arguments | Dedicated MCP preset instruction capture; no Studio process started in this test |
-| First-run setup requires no spending-limit entry | Full ConPTY wizard: vault opt-out, local provider, model, permissions, host execution, Finish |
+| First-run setup requires no spending-limit entry | Full ConPTY quick setup: local provider, model, optional vault and review |
 | Usage printed once after complete multi-tool response | Actual CLI two-tool acceptance and autonomous-edit regression |
 | Approval UI is concise and inspectable | Target summary plus exact-request inspection test; automatic permission policy unchanged |
 
@@ -33,6 +33,6 @@ node scripts/verify-ui-polish.mjs
 node server/runtime/selftest.mjs
 ```
 
-The ConPTY script uses isolated temporary state and local mock inference, preserves and restores the system clipboard, generates 25 PNG/text captures and a JSON proof under `artifacts/ui-polish/`, and makes zero paid model requests. Captures are rendered from actual ConPTY terminal cells rather than a desktop screenshot. The script requires Windows fonts, node-pty, xterm and the existing canvas development dependency.
+The ConPTY script uses isolated temporary state and local mock inference, preserves and restores the system clipboard, generates PNG/text captures and a JSON proof under `artifacts/ui-polish/`, and makes zero paid model requests. Captures are rendered from actual ConPTY terminal cells rather than a desktop screenshot. The script requires Windows fonts, node-pty, xterm and the existing canvas development dependency.
 
 No npm version is published by these checks. Hosting remains an explicit administrator setup; invitation-based joining does not provision a public collaboration service.

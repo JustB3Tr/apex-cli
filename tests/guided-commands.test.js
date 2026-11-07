@@ -46,7 +46,7 @@ test('provider and repository forms build existing commands without user JSON',(
  await control('/provider');await control('/repo');assert.equal(sent[0],'/provider add fixture https://example.org/v1 FIXTURE_KEY responses');assert.deepEqual(JSON.parse(sent[1].slice('/repo clone '.length)),{remote:'https://github.com/example/repo.git',destination:'C:/work/repo'});
 }));
 test('setup needs no spend entry, persists host choice and keeps approval mode separate',()=>fixture(async({store,project})=>{
- const answers=['skip',false,'ask','host',true,'finish'],titles=[];let permission;
+ const answers=['custom','skip',false,'ask','host',true,'finish'],titles=[];let permission;
  const result=await popupSetup({store,project:()=>project,ui:{withOverlay:fn=>fn(),dialog:async o=>{titles.push(o.title);return answers.shift();}},setPermissions:async v=>permission=v});
  const settings=await store.readSettings();assert.equal(result.completed,true);assert.equal(settings.maxTurnUSD,0);assert.equal(settings.executionProfiles[project.id].mode,'host');assert.equal(permission,'ask');assert.ok(!titles.some(t=>t.includes('USD per turn')));assert.equal(answers.length,0);
 }));

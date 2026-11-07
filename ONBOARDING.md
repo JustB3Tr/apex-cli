@@ -103,3 +103,10 @@ Every popup supplies a short explanation and navigation hints. `/room join` take
 Every popup has a short explanation. Press **F1** for the full scrollable explanation, then F1 or Esc to return without losing entered text. Arrow keys select options; typing filters them. Common commands appear first in `/help`. Examples in blank fields are hints, not automatic submitted values; explicitly offered defaults can be accepted with Enter.
 
 The vault graph switches to a compact note list in small windows. Resizing preserves the current draft. Messages that arrive while a menu is open are retained and displayed when you return to chat. Approval menus show the target, allow inspection of the exact request, and default to Deny.
+
+
+## Quick setup
+
+Choose **Quick setup** on first launch or run `/setup`. Choose a provider and model, decide whether to use an optional notes vault, and review the permissions, command environment and effective spending limit before starting. Existing settings are preserved when setup is repeated. The default is to ask before actions; a zero personal per-turn setting means no personal limit and does not make model usage free. Environment limits may impose a lower effective cap.
+
+**Customize setup** offers the existing vault, permission and execution choices. **Explore first** skips provider setup; use `/model` later to connect a provider and, where needed, enter its price. Escape cancels setup instead of silently declining a provider prompt.

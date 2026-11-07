@@ -161,6 +161,6 @@ export function guidedCommands(c){
 
  }
 
- return async(name,rest='')=>{if(!c.ui)return false;try{return await run(name,rest);}catch(error){if(error instanceof Cancelled)return true;throw error;}};
+ return async(name,rest='')=>{if(!c.ui)return false;try{return await run(name,rest);}catch(error){if(error instanceof Cancelled||error.code==='APEX_MENU_CANCELLED')return true;throw error;}};
 
 }

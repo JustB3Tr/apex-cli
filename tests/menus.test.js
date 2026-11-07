@@ -78,7 +78,7 @@ test('expanded dashboard responds to resize and SGR mouse clicks without leaking
 
 test('guided popup offers existing/create/skip vault and saves short setup once completed',()=>fixture(async({store,project})=>{
 
- const existing=path.join(project.path,'existing-vault');await mkdir(existing);const answers=['existing',existing,true,'ollama','ollama:fixture',true,false,'read-only','host',true,'finish'];let permission;
+ const existing=path.join(project.path,'existing-vault');await mkdir(existing);const answers=['custom','existing',existing,true,'ollama','ollama:fixture',true,false,'read-only','host',true,'finish'];let permission;
 
  const ui={withOverlay:fn=>fn(),dialog:async options=>{assert.ok(options.title.length<100);return answers.shift();}};
 

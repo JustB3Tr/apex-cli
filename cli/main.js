@@ -429,7 +429,7 @@ export async function run(args=process.argv.slice(2)){
   if(await insightCommand.command(name,rest))return;
   if(await workCommand.command(name,rest))return;
   if(name==='/effort'){await effortMenu(menuContext,rest);return;}
-  if(name==='/model'&&!rest&&rl){const selected=await rl.withOverlay(()=>modelMenu(menuContext));if(selected){model=selected.model;await store.writeSettings({defaultModel:model});print('Model: '+model);}return;}
+  if(name==='/model'&&!rest&&rl){let selected;try{selected=await rl.withOverlay(()=>modelMenu(menuContext,{configure:true}));}catch(error){if(error.code==='APEX_MENU_CANCELLED')return;throw error;}if(selected){model=selected.model;await store.writeSettings({defaultModel:model});print('Model: '+model);}return;}
   if(name==='/mcp'&&!rest&&rl)return mcpMenu(menuContext);
   if(name==='/setup'){if(!rl)throw Error('Setup needs an interactive terminal');return setup();}
   if(name==='/permissions'){
