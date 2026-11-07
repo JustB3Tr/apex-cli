@@ -18,21 +18,30 @@ export const GROUP_HELP=`
 const short=id=>id?.split(':').at(-1).slice(0,8);
 export function groupCommands(c){
  let tab='personal',target,timer,syncing=false,lastBoard,activeRoom,closed=false;
- const shown=new Set(),active=new Map();
- const client=c.client||roomClient(c.store);
+ const shown=new Set(),welcomed=new Set(),active=new Map();
+ const client=c.client||roomClient(c.store),reportGroup=(roomId,text)=>c.printGroup?c.printGroup(roomId,text):c.print(text);
+ function renderMessages(roomId,board){
+  if(tab!=='group'||roomId!==activeRoom)return;
+  for(const row of board.messages){
+   if(shown.has(row.id))continue;
+   c.print(`${row.data.role==='assistant'?'APEX':board.members.find(m=>m.id===row.sender)?.name||row.sender.slice(0,8)}: ${row.data.content}${row.invocation?'\n  @apex turn '+short(row.id)+' · owner '+row.invocation.target.slice(0,8):''}`);
+   shown.add(row.id);
+  }
+ }
+
  const control=groupChat(c.store,client,{runtime:c.runtime,onChange:event=>{
   if(event.type==='timeline'){
-   lastBoard=event.board;
-   for(const row of event.board.messages){if(shown.has(row.id))continue;shown.add(row.id);if(tab==='group'&&event.roomId===activeRoom)c.print(`${row.data.role==='assistant'?'APEX':event.board.members.find(m=>m.id===row.sender)?.name||row.sender.slice(0,8)}: ${row.data.content}${row.invocation?'\n  @apex turn '+short(row.id)+' · owner '+row.invocation.target.slice(0,8):''}`);}
-  }else if(event.type==='started'){active.set(event.messageId,event);c.print('Group agent started · '+short(event.messageId));}
-  else if(event.type==='finished'){active.delete(event.messageId);c.print('Group agent '+event.status+' · '+short(event.messageId));}
-  else if(event.type==='error'){active.delete(event.messageId);c.print('Group sync: '+event.message+'; saved work is not replayed.');}
+   if(event.roomId===activeRoom)lastBoard=event.board;
+   renderMessages(event.roomId,event.board);
+  }else if(event.type==='started'){active.set(event.messageId,event);reportGroup(event.roomId,'Group agent started · '+short(event.messageId));}
+  else if(event.type==='finished'){active.delete(event.messageId);reportGroup(event.roomId,'Group agent '+event.status+' · '+short(event.messageId));}
+  else if(event.type==='error'){active.delete(event.messageId);reportGroup(event.roomId,'Group sync: '+event.message+'; saved work is not replayed.');}
   c.refresh?.();
  }});
- async function room(){const p=await c.store.getProject(c.project().id);if(!p.roomId)throw Error('Create or join with /room create URL or /room join first');return p.roomId;}
- async function sync(){if(syncing||closed||!activeRoom)return;syncing=true;try{await control.tick(activeRoom);}catch(e){c.print('Group sync paused: '+e.message);clearInterval(timer);timer=null;}finally{syncing=false;}}
+ async function room(){const p=await c.store.getProject(c.project().id);if(!p.roomId)throw Error('No shared room yet. Use /room create to start one, or /room join to enter a friend’s invitation.');return p.roomId;}
+ async function sync(){if(syncing||closed||!activeRoom)return;syncing=true;try{await control.tick(activeRoom);}catch(e){reportGroup(activeRoom,'Group sync paused: '+e.message);clearInterval(timer);timer=null;}finally{syncing=false;}}
  function start(){if(!timer){timer=setInterval(()=>sync(),3000);timer.unref();}}
- async function open(){activeRoom=await room();tab='group';c.ui?.setChatChannel('group:'+activeRoom);const board=await control.view(activeRoom);for(const row of board.messages.slice(-30)){shown.add(row.id);c.print(`${row.data.role==='assistant'?'APEX':board.members.find(m=>m.id===row.sender)?.name||row.sender.slice(0,8)}: ${row.data.content}`);}c.print('GROUP · ordinary text talks to people · @apex asks an opted-in agent · /tabs switches');start();await sync();}
+ async function open(){const roomId=await room(),board=await control.view(roomId);activeRoom=roomId;tab='group';lastBoard=board;c.ui?.setChatChannel('group:'+roomId);if(!welcomed.has(roomId)){const older=board.messages.slice(0,-30);for(const row of older)shown.add(row.id);if(older.length)c.print('Showing the latest 30 shared messages · /history shows the rest');}renderMessages(roomId,board);if(!welcomed.has(roomId)){c.print('GROUP · ordinary text talks to people · @apex asks an opted-in agent · /tabs switches');welcomed.add(roomId);}start();await sync();}
  async function pool(){
   const roomId=await room(),old=(await c.store.record('rooms',roomId)).group||{},ui=c.ui;if(!ui)throw Error('Use /group pool JSON with explicit caps');
   const model=await ui.dialog({title:'Your group agent',description:'Your key stays here. Active members may call this allowance with @apex.',input:true,defaultValue:old.model||c.model()});if(!model)return;
@@ -47,15 +56,16 @@ export function groupCommands(c){
   if(!value&&c.ui){const sessions=await c.store.listSessions(c.project().id);value=await c.ui.dialog({title:'Chats',items:[{value:'personal',label:'Personal agent',description:'Your current private chat'},{value:'group',label:'Shared group',description:'People + @apex'},...sessions.filter(s=>!s.title.startsWith('Group agent ')).slice(-20).map(s=>({value:s.id,label:s.title,description:s.id}))]});}
   if(!value)return;
   if(value==='group')return open();
-  if(value!=='personal'){const s=await c.store.getSession(value);if(s.projectId!==c.project().id)throw Error('Chat belongs to a different project');c.selectSession(s);}
-  tab='personal';c.ui?.setChatChannel('personal:'+c.session().id);c.print('PERSONAL · private agent · /group pull explicitly imports shared context');c.refresh?.();
+  let selected;if(value!=='personal'){selected=await c.store.getSession(value);if(selected.projectId!==c.project().id)throw Error('Chat belongs to a different project');c.selectSession(selected);}
+  tab='personal';if(selected&&c.openSession)c.openSession(selected);else c.ui?.setChatChannel('personal:'+c.session().id);c.print('Personal chat · '+(c.session().title||'Chat'));c.refresh?.();
  }
- return {control,client,channel(){return tab==='group'?'group:'+activeRoom:'personal:'+c.session().id;},get tab(){return tab;},get activeCount(){return active.size;},get sessionIds(){return [...active.values()].map(e=>e.sessionId);},label(){return (tab==='group'?'[ Group ]  Personal':'Group  [ Personal ]')+' · Ctrl+G tabs'+(active.size?' · '+active.size+' group agent active':'');},
+ return {control,client,channel(){return tab==='group'?'group:'+activeRoom:'personal:'+c.session().id;},get tab(){return tab;},get activeCount(){return active.size;},get sessionIds(){return [...active.values()].map(e=>e.sessionId);},label(){const title=String(c.session().title||'Chat').slice(0,32);return (tab==='group'?'[ Group ]  Personal':'Group  [ Personal: '+title+' ]')+' · Ctrl+G tabs'+(active.size?' · '+active.size+' group agent active':'');},
   dashboard(){if(tab!=='group'||!lastBoard)return null;const b=lastBoard;return [{text:'Shared chat · '+b.members.length+' people · '+b.agents.filter(a=>a.enabled&&a.online).length+' online opted-in agents'},{text:'Owner-reported pool · $'+b.agents.reduce((n,a)=>n+a.spentUSD,0).toFixed(4)+' committed + $'+b.agents.reduce((n,a)=>n+a.reservedUSD,0).toFixed(4)+' active reservations'},{text:'Agent calls · target '+(target||'automatic')+' · @apex invokes / steers your active request'},{text:'Context · last 60 shared messages / 14,000 chars maximum · private history stays personal'},...b.runs.filter(r=>r.status==='running').slice(0,8).map(r=>({text:'Working · '+r.owner.slice(0,8)+' · '+(r.scope?.join(', ')||'read-only')}))];},
   async submit(content){if(tab!=='group')return false;activeRoom=await room();await control.send(activeRoom,content,{target});await sync();return true;},
   async menu(){return tabs();},
+  async personal(){if(tab==='personal'&&c.ui?.chatChannel==='personal:'+c.session().id)return;return tabs('personal');},
   async command(name,rest){
-   if(tab==='group'&&['/history','/usage'].includes(name)){const board=await control.view(await room());if(name==='/history')c.print(board.messages.map(e=>e.sender.slice(0,8)+': '+e.data.content).join('\n\n'));else c.print(JSON.stringify(board.agents.map(a=>({memberId:a.memberId,model:a.model,ownerReportedUSD:a.spentUSD,reservedUSD:a.reservedUSD,allowanceUSD:a.maxUSD})),null,2));return true;}
+   if(tab==='group'&&['/history','/usage'].includes(name)){const board=await control.view(await room());if(name==='/history')c.print(board.messages.map(e=>e.sender.slice(0,8)+': '+e.data.content).join('\n\n'));else c.print(board.agents.length?board.agents.map(a=>(a.name||a.memberId.slice(0,8))+' · '+a.model+' · owner-reported $'+a.spentUSD.toFixed(4)+' · reserved $'+a.reservedUSD.toFixed(4)+' / $'+a.maxUSD.toFixed(2)).join('\n'):'No group agent usage recorded.');return true;}
    if(name==='/tabs'){await tabs(rest);return true;}if(name!=='/group')return false;
    const [action,...parts]=rest.split(/\s+/),arg=parts.join(' ');
    if(!rest)await open();

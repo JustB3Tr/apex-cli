@@ -110,3 +110,10 @@ The vault graph switches to a compact note list in small windows. Resizing prese
 Choose **Quick setup** on first launch or run `/setup`. Choose a provider and model, decide whether to use an optional notes vault, and review the permissions, command environment and effective spending limit before starting. Existing settings are preserved when setup is repeated. The default is to ask before actions; a zero personal per-turn setting means no personal limit and does not make model usage free. Environment limits may impose a lower effective cap.
 
 **Customize setup** offers the existing vault, permission and execution choices. **Explore first** skips provider setup; use `/model` later to connect a provider and, where needed, enter its price. Escape cancels setup instead of silently declining a provider prompt.
+
+
+## Everyday navigation
+
+Use `/sessions` or `/resume` to open a saved chat by name. APEX shows recent messages when opening a chat; `/history` shows the full saved conversation. `/new` opens a private chat. Personal and group tabs keep separate on-screen views and drafts; normal terminal scrollback can retain previously displayed text. Shared content is sent only through the group workflow.
+
+Pasting text that begins with `/` opens a choice: run it as an APEX command, send it as a message, or cancel. Pasting alone does not run a command or request a model response. `/usage` summarizes recorded tokens and cost, with missing values labeled as not reported.

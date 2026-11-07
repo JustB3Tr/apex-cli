@@ -47,7 +47,7 @@ export class TerminalUI extends EventEmitter{
  async withOverlay(fn){
   if(this.overlayDepth)return fn();
   if(this.active&&!this.active.history)throw Error('Another prompt is active');
-  const suspended=this.active,working=this.started?{started:this.started,frame:this.frame}:null;this.clear();this.active=null;this.stopWorking();const workEpoch=this.workEpoch;this.overlayDepth=1;
+  const suspended=this.active,working=this.started?{started:this.started,frame:this.frame,channel:this.workChannel}:null;this.clear();this.active=null;this.stopWorking();const workEpoch=this.workEpoch;this.overlayDepth=1;
   this.output.write('\x1b[?1049h\x1b[2J');
   try{return await fn();}finally{this.clear();this.active=null;this.overlayDepth=0;this.mouse(false);this.output.write('\x1b[?1049l');for(const entry of this.overlayWrites||[])this.write(entry.value,{trusted:entry.trusted});this.overlayWrites=[];if(!this.stopped){this.active=suspended;if(working&&this.workEpoch===workEpoch)this.startWorking({...working,activity:this.activity});if(this.overlayResized){this.overlayResized=false;this.redrawScreen();}else if(suspended)this.render();}else suspended?.reject(Error('Terminal closed'));}
  }
@@ -59,7 +59,7 @@ export class TerminalUI extends EventEmitter{
  showLoading(title,description=''){if(!this.overlayDepth||this.active)return;const width=Math.max(1,this.width-4),row=Math.max(1,Math.floor((this.output.rows||24)/2));this.output.write('\x1b[2J'+`\x1b[${row};3H`+fit(fg(PALETTE.purple,clean(title)),width)+(description?`\x1b[${row+1};3H`+fit(fg(PALETTE.dim,clean(description)),width):''));}
  async vaultGraph(graph,state={}){if(!this.overlayDepth)return this.withOverlay(()=>this.vaultGraph(graph,state));return this.question('',{dialog:{graph,state:{selection:0,zoom:1,panX:0,panY:0,query:'',privateVisible:true,...state}}});}
  renderVaultGraph(){if(this.tinyScreen()){this.renderTinyScreen();return;}const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(4,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\r\n'));this.drawn=false;this.mouse(false);}
- dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const text=this.expanded().trim(),terms=text.toLowerCase().split(/\s+/).filter(Boolean),items=a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+String(item.value)+' '+(item.description||'')).toLowerCase().includes(term)));if(!a.dialog.allowCustom||!text||/\s/.test(text))return items;const exact=items.find(item=>String(item.value).toLowerCase()===text.toLowerCase()||item.label.toLowerCase()===text.toLowerCase());return exact?[exact,...items.filter(item=>item!==exact)]:[{value:text,label:'Use exact ID: '+text,description:'Use the text you typed exactly'},...items];}
+ dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const text=this.expanded().trim(),terms=text.toLowerCase().split(/\s+/).filter(Boolean),items=a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+String(item.value)+' '+(item.description||'')).toLowerCase().includes(term)));if(!a.dialog.allowCustom||!text||/\s/.test(text))return items;const exact=items.find(item=>String(item.value).toLowerCase()===text.toLowerCase()||item.label.toLowerCase()===text.toLowerCase());if(exact)return [exact,...items.filter(item=>item!==exact)];const custom={value:text,label:'Use exact ID: '+text,description:'Use the text you typed exactly'};return /[/:]/.test(text)||!items.length?[custom,...items]:[...items,custom];}
  mouse(enabled){if(this.mouseEnabled===enabled)return;this.mouseEnabled=enabled;this.output.write(enabled?'\x1b[?1000h\x1b[?1006h':'\x1b[?1000l\x1b[?1006l');}
  tinyScreen(){return (this.output.rows||24)<6||(this.output.columns||80)<12;}
  renderTinyScreen(){const width=Math.max(1,(this.output.columns||80)-1),lines=['APEX: enlarge terminal','Esc returns without selecting'].slice(0,this.output.rows||24);this.output.write('\x1b[2J\x1b[H'+lines.map(line=>fit(line,width)).join('\r\n'));this.dialogBounds={left:1,right:width,top:1,bottom:lines.length};this.dialogHits=[];this.drawn=false;this.mouse(false);}
@@ -79,7 +79,7 @@ export class TerminalUI extends EventEmitter{
    inputIndex=lines.length;
    const prefix=d.items?(inner>=24?'Search: ':'Find: '):'> ',capacity=Math.max(1,inner-cellWidth(prefix)),display=a.secret?'':this.display(a.text),before=a.secret?'':this.display(graphemes(a.text).slice(0,a.cursor).join('')),editor=inputWindow(display,graphemes(before).length,capacity);
    lines.push(fg(PALETTE.cyan,prefix)+(a.secret?(a.text?'[hidden]':dim(d.defaultValue??d.placeholder)):clean(editor.text)||dim(d.defaultValue??d.placeholder)));
-   const hint=inner<58?(d.items?'↑↓ Enter Esc F1':'Enter Esc F1'):(d.items?'↑↓ choose · Enter select · Esc back · F1 help':'Enter continue · Esc back · F1 help');
+   const hint=inner<58?(d.items?'↑↓ Enter Esc F1':'Enter Esc F1'):(d.items?'↑↓ choose · Enter select · Esc cancel · F1 help':'Enter continue · Esc cancel · F1 help');
    const footer=[dim(this.clipboardNotice||hint),...(height>=14?[dim('F6 copy · F7 paste')]:[])];
    const selected=items[a.selection],details=height>=22&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,2):[];
    if(d.items){
@@ -123,8 +123,8 @@ export class TerminalUI extends EventEmitter{
   let menu=suggestions.map((c,i)=>fit((i===a.selection?' > ':'   ')+c.command+'  '+c.description,width));
   let dashboard=this.expandedLayout&&a.history?(this.dashboard||[]).filter(d=>d.id):[];
   const tabLines=a.history&&this.chatTabs?[fit(' '+terminalText(this.chatTabs),width)]:[];
-  const progress=a.history&&this.started?[fit(' '+terminalText(this.activity||'Working'),width)]:[];
-  const preview=a.history&&this.liveText?[fit(' '+terminalText(this.liveText).slice(-Math.max(10,width-3)),width)]:[];
+  const progress=a.history&&this.started&&(!this.workChannel||this.workChannel===this.chatChannel)?[fit(' '+terminalText(this.activity||'Working'),width)]:[];
+  const preview=a.history&&this.liveText&&(!this.workChannel||this.workChannel===this.chatChannel)?[fit(' '+terminalText(this.liveText).slice(-Math.max(10,width-3)),width)]:[];
   const extraRows=Math.max(0,(this.output.rows||24)-8-tabLines.length-progress.length-preview.length);menu=menu.slice(0,extraRows);dashboard=dashboard.slice(0,Math.max(0,extraRows-menu.length));
   const lines=[border('╭'+'─'.repeat(width-2)+'╮'),border(shell?'│ ! ':'│ > ')+win.text+' '.repeat(capacity-win.width)+border(' │'),border('╰'+'─'.repeat(width-2)+'╯'),...tabLines,...menu,...progress,...preview,...dashboard.map(d=>fit(' '+terminalText(d.text),width)),footerLine(this.statusFooter,width)];
   this.dashboardHits=dashboard.flatMap((d,i)=>d.id?[{id:d.id,offset:2+tabLines.length+menu.length+progress.length+preview.length+i}]:[]);
@@ -158,13 +158,24 @@ export class TerminalUI extends EventEmitter{
   this.clear();this.clearWorking();const text=(trusted?String(value):terminalText(value)).replace(/\r?\n/g,'\r\n')+'\r\n';this.rememberOutput(text);this.output.write(text);
   if(this.active)this.render();else if(this.timer)this.drawWorking();
  }
+ hideLastSubmittedCommand(){const entry=this.lastSubmission?.historyEntry;if(!entry||!this.screenHistory)return;const index=this.screenHistory.lastIndexOf(entry);if(index>=0)this.screenHistory.splice(index,1);}
+ hasChatChannel(id){return this.chatChannel===id||Boolean(this.chatChannels?.has(id));}
+ writeChatChannel(id,value,{trusted=false}={}){
+  if(!id||id===this.chatChannel)return this.write(value,{trusted});
+  this.chatChannels||=new Map();const saved=this.chatChannels.get(id)||{history:[],draft:null,screenHistory:[]};
+  (saved.screenHistory||=[]).push((trusted?String(value):terminalText(value)).replace(/\r?\n/g,'\r\n')+'\r\n');
+  while(saved.screenHistory.length>1000)saved.screenHistory.shift();this.chatChannels.set(id,saved);
+ }
  setChatChannel(id){
   if(this.chatChannel===id)return;
   this.chatChannels||=new Map();const a=this.active;
-  if(this.chatChannel)this.chatChannels.set(this.chatChannel,{history:this.history,draft:a?.history?{text:a.text,cursor:a.cursor,pastes:new Map(a.pastes)}:null});
-  this.chatChannel=id;const saved=this.chatChannels.get(id);this.history=saved?.history||[];
-  if(a?.history){Object.assign(a,saved?.draft||{text:'',cursor:0,pastes:new Map()});a.index=this.history.length;a.draft='';a.selection=0;this.render();}
+  if(!this.chatChannel){this.chatChannel=id;return;}
+  this.chatChannels.set(this.chatChannel,{history:this.history,screenHistory:this.screenHistory||[],draft:a?.history?{text:a.text,cursor:a.cursor,pastes:new Map(a.pastes)}:null});
+  this.chatChannel=id;const saved=this.chatChannels.get(id);this.history=saved?.history||[];this.screenHistory=saved?.screenHistory||[];
+  if(a?.history){Object.assign(a,saved?.draft||{text:'',cursor:0,pastes:new Map()});a.index=this.history.length;a.draft='';a.selection=0;}
+  if(this.overlayDepth)this.overlayResized=true;else this.redrawScreen();
  }
+
  async question(label='',{history=false,secret=false,preserveWhitespace=false,dialog}={}){
   if(this.stopped)throw Error('Terminal closed');if(this.active)throw Error('Another prompt is active');
   this.clearWorking();if(label){const text=terminalText(label)+'\r\n';this.rememberOutput(text);this.output.write(text);}
@@ -206,7 +217,7 @@ export class TerminalUI extends EventEmitter{
   if(key.name==='tab'&&key.shift){this.emit('mode');return;}
   if(key.name==='return'||key.name==='enter'){
    const answer=this.expanded(),display=this.display(shell?a.text.slice(1):a.text);this.lastSubmission={pasted:[...a.pastes.keys()].some(marker=>a.text.includes(marker))};this.clear();this.active=null;if(a.history&&answer.trim())this.history.push(answer);
-   const submitted=fg(PALETTE.gray,shell?'! ':'> ')+(a.secret?'[credential hidden]':display)+'\r\n';this.rememberOutput(submitted);this.output.write(submitted);a.resolve(answer);return;
+   const submitted=fg(PALETTE.gray,shell?'! ':'> ')+(a.secret?'[credential hidden]':display)+'\r\n';this.rememberOutput(submitted);if(!a.secret)this.lastSubmission.historyEntry=submitted;this.output.write(submitted);a.resolve(answer);return;
   }
   if(key.ctrl&&key.name==='d'){if(!a.text)this.close();return;}
   if(key.name==='left')a.cursor=Math.max(start,a.cursor-1);
@@ -238,13 +249,13 @@ export class TerminalUI extends EventEmitter{
   const a=this.active;if(!a)return;
   try{const value=await this.clipboard.read();if(this.active===a&&!this.stopped){this.clipboardNotice='';this.insertPaste(value);}}catch{if(this.active===a){this.clipboardNotice='Clipboard unavailable; use terminal paste';this.render();}}
  }
- startWorking({started=Date.now(),activity=null,frame=0}={}){this.stopWorking();this.started=started;this.activity=activity;this.frame=frame;if(this.motion!=='off'){this.timer=setInterval(()=>{this.frame++;if(!this.active)this.drawWorking();},this.motion==='full'?140:1000);this.timer.unref();}this.drawWorking();}
+ startWorking({started=Date.now(),activity=null,frame=0,channel=this.chatChannel}={}){this.stopWorking();this.started=started;this.activity=activity;this.frame=frame;this.workChannel=channel;if(this.motion!=='off'){this.timer=setInterval(()=>{this.frame++;if(!this.active)this.drawWorking();},this.motion==='full'?140:1000);this.timer.unref();}this.drawWorking();}
  setLiveResponse(text){this.liveText=String(text||'').slice(-1200);this.scheduleProgress();}
  scheduleProgress(){if(this.progressTimer||this.stopped)return;this.progressTimer=setTimeout(()=>{this.progressTimer=null;if(this.active?.history)this.render();else if(this.started)this.drawWorking();},60);this.progressTimer.unref();}
  setActivity(label){this.activity=clean(String(label)).slice(0,160);this.scheduleProgress();}
  setMotion(value){if(!['full','reduced','off'].includes(value))throw Error('Choose full, reduced or off');this.motion=process.env.TERM==='dumb'?'off':value;}
  clearWorking(){if(this.workingDrawn){this.output.write('\r\x1b[J');this.workingDrawn=false;}}
- drawWorking(){if(this.active||this.stopped)return;this.clearWorking();const seconds=Math.floor((Date.now()-this.started)/1000),dashboard=this.expandedLayout?(this.dashboard||[]):[];this.output.write(workingLine(this.activity||PHRASES[Math.floor(seconds/12)%PHRASES.length],seconds,this.width,this.frame,this.motion)+(dashboard.length?'\n'+dashboard.map(d=>fit(terminalText(d.text),this.width)).join('\n')+`\x1b[${dashboard.length}A\r`:''));this.workingDrawn=true;}
+ drawWorking(){if(this.active||this.stopped||this.workChannel&&this.workChannel!==this.chatChannel)return;this.clearWorking();const seconds=Math.floor((Date.now()-this.started)/1000),dashboard=this.expandedLayout?(this.dashboard||[]):[];this.output.write(workingLine(this.activity||PHRASES[Math.floor(seconds/12)%PHRASES.length],seconds,this.width,this.frame,this.motion)+(dashboard.length?'\n'+dashboard.map(d=>fit(terminalText(d.text),this.width)).join('\n')+`\x1b[${dashboard.length}A\r`:''));this.workingDrawn=true;}
  stopWorking(){this.workEpoch=(this.workEpoch||0)+1;clearInterval(this.timer);this.timer=null;this.started=null;this.clearWorking();}
  async celebrate({title='Complete',detail=''}){
   if(this.stopped)return;if(this.active)throw Error('Cannot animate over an active prompt');this.stopWorking();

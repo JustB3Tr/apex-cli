@@ -36,3 +36,7 @@ node server/runtime/selftest.mjs
 The ConPTY script uses isolated temporary state and local mock inference, preserves and restores the system clipboard, generates PNG/text captures and a JSON proof under `artifacts/ui-polish/`, and makes zero paid model requests. Captures are rendered from actual ConPTY terminal cells rather than a desktop screenshot. The script requires Windows fonts, node-pty, xterm and the existing canvas development dependency.
 
 No npm version is published by these checks. Hosting remains an explicit administrator setup; invitation-based joining does not provision a public collaboration service.
+
+## Everyday navigation follow-up
+
+The current ConPTY walkthrough checks a pasted slash-command choice, separated group and personal screens, creating and resuming a personal chat from group view, a private response finishing behind the group tab, and recovery from a model error. The isolated group tests cover messages received while away and bounded initial shared history. These are simulated workflows, not a human usability study.

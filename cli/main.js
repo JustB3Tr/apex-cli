@@ -1,3 +1,5 @@
+import {usageSummary} from './usage-view.js';
+import {classifyInput} from './input-routing.js';
 import {approvalDialog,approvalSummary} from './approval-ui.js';
 import {reconcileTeamIntegration} from '../server/git-project.js';
 import {guidedCommands} from './guided-commands.js';
@@ -262,7 +264,8 @@ export async function run(args=process.argv.slice(2)){
 
  let groupControl;const personalTurns=new Map(),personalTasks=new Set();
  const livePreviews=new Map();
- let busy=false,approvalQueue=Promise.resolve(),lastPrinted='',closing=false,nativeBusy=false;
+ let busy=false,approvalQueue=Promise.resolve(),closing=false,nativeBusy=false;const lastPrinted=new Map();
+ const personalOutput=(id,text,{trusted=false}={})=>{if(!rl||(!groupControl||groupControl.tab==='personal')&&session.id===id){if(trusted)rendered(text);else print(text);}else if(rl.writeChatChannel)rl.writeChatChannel('personal:'+id,text,{trusted});else rl.write('[Personal chat] '+text,{trusted});};
 
  const shells=new Map(),pendingApprovals=new Set();
 
@@ -280,8 +283,8 @@ export async function run(args=process.argv.slice(2)){
      const approvalSession=await store.getSession(event.sessionId),approvalMode=approvalSession.messages.findLast(m=>m.role==='user')?.mode||mode;
      const policy=await autoPermission({tool:event.tool,args:event.args,root:project.path,mode:approvalMode,permissions:event.sessionId!==session.id?'ask':permissions});
      await store.saveRecord('events',{type:'permission_decision',projectId:project.id,sessionId:session.id,data:{tool:event.tool,...policy}});
-     if(policy.decision==='allow'){approved=true;print('Auto allowed: '+approvalSummary(event.tool,event.args));}
-     else if(policy.decision==='deny'){approved=false;print('Denied: '+policy.reason);}
+     if(policy.decision==='allow'){approved=true;if(personalTurns.has(event.sessionId))personalOutput(event.sessionId,'Auto allowed: '+approvalSummary(event.tool,event.args));else print('Auto allowed: '+approvalSummary(event.tool,event.args));}
+     else if(policy.decision==='deny'){approved=false;if(personalTurns.has(event.sessionId))personalOutput(event.sessionId,'Denied: '+policy.reason);else print('Denied: '+policy.reason);}
      else{approved=await approvalDialog(rl,event,{projectPath:project.path});}
     }
 
@@ -293,42 +296,42 @@ export async function run(args=process.argv.slice(2)){
 
   }else if(event.type==='activity'){rl?.setActivity(event.label);}
   else if(event.type==='delta'&&event.partial){if(event.sessionId===session.id&&(!groupControl||groupControl.tab==='personal')){const id=event.sessionId+':'+(event.agentId||'main'),text=(livePreviews.get(id)||'')+event.text;livePreviews.set(id,text.slice(-1200));rl?.setLiveResponse(text);rl?.setActivity('Receiving response · '+(event.streamedChars||0)+' characters');}}
-  else if(event.type==='verification'&&!options.json&&event.sessionId===session.id&&(event.checks||event.edits)){print(event.checks?'Checks: '+event.statement+' · /handoff':event.edits+' edits · Checks not run · /handoff');}
-  else if(event.type==='delta'&&!options.json&&(!groupControl||groupControl.tab==='personal')&&event.sessionId===session.id){livePreviews.delete(event.sessionId+':'+(event.agentId||'main'));rl?.setLiveResponse('');rendered('\n'+(rl?starAnswer(terminalText((event.agentId?'agent '+event.agentId.slice(0,8)+': ':'')+event.text)):`APEX > ${event.text}`));lastPrinted=event.text;}
+  else if(event.type==='verification'&&!options.json&&personalTurns.has(event.sessionId)&&(event.checks||event.edits)){personalOutput(event.sessionId,event.checks?'Checks: '+event.statement+' · /handoff':event.edits+' edits · Checks not run · /handoff');}
+  else if(event.type==='delta'&&!options.json&&(!groupControl||groupControl.tab==='personal')&&event.sessionId===session.id){livePreviews.delete(event.sessionId+':'+(event.agentId||'main'));rl?.setLiveResponse('');rendered('\n'+(rl?starAnswer(terminalText((event.agentId?'agent '+event.agentId.slice(0,8)+': ':'')+event.text)):`APEX > ${event.text}`));lastPrinted.set(event.sessionId,event.text);}
 
   else if(event.type==='agent')print(`[${event.agent.name}] ${event.agent.status} · ${event.agent.scope?.join(', ')}`);
 
   else if(event.type==='attention')print('Waiting for human review · '+(event.questionId||event.id||'')+' · /attention');
   else if(event.type==='steering')print('Steering '+event.status+' · '+event.id);
-  else if(event.type==='error'){rl?.setLiveResponse('');lastPrinted=`APEX stopped: ${event.message}`;print(lastPrinted);}
+  else if(event.type==='error'){rl?.setLiveResponse('');const message=`APEX stopped: ${event.message}`;lastPrinted.set(event.sessionId,message);personalOutput(event.sessionId,message);}
 
   else if(event.type==='context'&&!options.json){lastProjection=event;if(event.omittedTurns||event.missingResults||event.invalidExchanges||event.orphanResults)print(`Context: ${event.includedTurns}/${event.sourceTurns} saved turns included; ${event.missingResults} tool outcomes unknown. Original history preserved. /context inspect`);refreshDashboard().catch(()=>{});}
   else if(event.type==='usage'&&!options.json){refreshDashboard().catch(()=>{});if(rl&&!event.agentId&&event.sessionId===session.id&&event.model===model)rl.footer.cache=event.cache;}
 
  }});
 
- const features=featureCommands({ui:rl,store,celebrate:async value=>rl?rl.celebrate(value):print('✓ '+value.title+' '+value.detail),pendingApprovals:()=>pendingApprovals.size,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;},selectProject:async folder=>{project=await store.createProject({name:path.basename(folder),path:folder});session=await store.createSession({projectId:project.id,title:'Terminal chat'});},secret:async title=>{if(!rl)throw Error('Use an interactive terminal for hidden group credentials');return (await rl.question(title,{secret:true})).trim();},confirm:async message=>rl?/^y(?:es)?$/i.test((await rl.question(message+' [y/N]')).trim()):options.approve===true});
+ const features=featureCommands({ui:rl,store,celebrate:async value=>rl?rl.celebrate(value):print('✓ '+value.title+' '+value.detail),pendingApprovals:()=>pendingApprovals.size,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;showSession(value);},selectProject:async folder=>{project=await store.createProject({name:path.basename(folder),path:folder});session=await store.createSession({projectId:project.id,title:'New chat'});showSession(session);},secret:async title=>{if(!rl)throw Error('Use an interactive terminal for hidden group credentials');return (await rl.question(title,{secret:true})).trim();},confirm:async message=>rl?/^y(?:es)?$/i.test((await rl.question(message+' [y/N]')).trim()):options.approve===true});
 
  const chat=async (message,extra={})=>{
 
-  if(!model)throw Error('Select provider:MODEL with /model. Use /providers and /models for choices.');
+  if(!model)throw Error('Choose a model with /model before sending a message.');
 
   const currentSession=session,currentProject=project,currentModel=model,currentMode=mode;
   if(personalTurns.has(currentSession.id)){print(JSON.stringify(await runtime.steer({sessionId:currentSession.id,content:message})));return;}
-  busy=true;lastPrinted='';rl?.startWorking();const token={};personalTurns.set(currentSession.id,token);try{
+  busy=true;lastPrinted.delete(currentSession.id);rl?.startWorking();const token={};personalTurns.set(currentSession.id,token);try{
 
    const recoveryChoice=nextRecovery;nextRecovery=undefined;
    const result=await runtime.chat({projectId:currentProject.id,sessionId:currentSession.id,message,model:currentModel,mode:currentMode,contextPolicy:'private',recoveryChoice,...extra});
 
    if(options.json)stdout.write(JSON.stringify(result)+'\n');
 
-   else if(result.content&&result.content!==lastPrinted&&session.id===currentSession.id&&groupControl?.tab!=='group')rendered(rl?starAnswer(terminalText(result.content)):result.content);
+   else if(result.content&&result.content!==lastPrinted.get(currentSession.id))personalOutput(currentSession.id,rl?starAnswer(terminalText(result.content)):result.content,{trusted:Boolean(rl)});
 
-   if(!options.json&&result.usage)print(`  ${result.usage.inputTokens??'?'} in / ${result.usage.outputTokens??'?'} out | ${result.usage.cost==null?'cost unknown':'$'+result.usage.cost.toFixed(4)}`);
-   if(result.parked){print('Work parked with saved progress. Review /attention; no model requests continue while waiting.');if(options.prompt!==undefined)process.exitCode=2;}
-   if(result.error)process.exitCode=1;
+   if(!options.json&&result.usage)personalOutput(currentSession.id,`  ${result.usage.inputTokens??'?'} in / ${result.usage.outputTokens??'?'} out | ${result.usage.cost==null?'cost unknown':'$'+result.usage.cost.toFixed(4)}`);
+   if(result.parked){personalOutput(currentSession.id,'Work parked with saved progress. Review /attention; no model requests continue while waiting.');if(options.prompt!==undefined)process.exitCode=2;}
+   if(result.error&&options.prompt!==undefined)process.exitCode=1;
 
-  }finally{personalTurns.delete(currentSession.id);busy=personalTurns.size>0||Boolean(groupControl?.activeCount);if(!busy)rl?.stopWorking();await refreshDashboard();}
+  }finally{lastPrinted.delete(currentSession.id);personalTurns.delete(currentSession.id);busy=personalTurns.size>0||Boolean(groupControl?.activeCount);if(!busy)rl?.stopWorking();await refreshDashboard();}
 
  };
 
@@ -387,7 +390,7 @@ export async function run(args=process.argv.slice(2)){
  const accountControl=accountCommands({store,mode:()=>mode,print,confirm:async text=>rl?/^y(?:es)?$/i.test((await rl.question(text+' [y/N]')).trim()):false,invalidateModels:()=>runtime.invalidateModels(),secret:async (text,{trim=true}={})=>{if(!rl)throw Error('Account login needs hidden interactive input');const result=await rl.question(text,{secret:true,preserveWhitespace:!trim});return trim?result.trim():result;}});
  const remoteControl=remoteCommands({store,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,secret:async text=>{if(!rl)throw Error('Hidden pairing needs an interactive terminal');return (await rl.question(text,{secret:true})).trim();},confirm:async text=>rl?/^y(?:es)?$/i.test((await rl.question(text+' [y/N]')).trim()):options.approve===true});
 
- groupControl=groupCommands({ui:rl,store,runtime,mode:()=>mode,active:()=>personalTurns.size>0||Boolean(groupControl?.activeCount),project:()=>project,session:()=>session,model:()=>model,print,selectSession:value=>{session=value;},refresh:()=>{busy=personalTurns.size>0||Boolean(groupControl?.activeCount);if(rl){rl.chatTabs=groupControl?.label();if(rl.active?.history)refreshDashboard().catch(e=>print(e.message));}}});
+ groupControl=groupCommands({ui:rl,store,runtime,mode:()=>mode,active:()=>personalTurns.size>0||Boolean(groupControl?.activeCount),project:()=>project,session:()=>session,model:()=>model,print,openSession:showSession,printGroup:(roomId,text)=>rl?.writeChatChannel?rl.writeChatChannel('group:'+roomId,text):print('[Group] '+text),selectSession:value=>{session=value;},refresh:()=>{busy=personalTurns.size>0||Boolean(groupControl?.activeCount);if(rl){rl.chatTabs=groupControl?.label();if(rl.active?.history)refreshDashboard().catch(e=>print(e.message));}}});
  rl?.on('tabs',()=>{if(menuBusy||pendingApprovals.size||!rl.active?.history)return;menuBusy=true;groupControl.menu().catch(e=>print(e.message)).finally(()=>{menuBusy=false;rl.chatTabs=groupControl.label();rl.render();});});
 
  const visionaryContext={ui:rl,store,runtime,project:()=>project,session:()=>session,mode:()=>mode,print,
@@ -400,8 +403,14 @@ export async function run(args=process.argv.slice(2)){
  const vaultCommand=vaultCommands({ui:rl,store,project:()=>project,mode:()=>mode,print});
  const continuityCommand=continuityCommands({ui:rl,store,runtime,project:()=>project,model:()=>model,mode:()=>mode,print,runTask:async fn=>{shellAbort=new AbortController();busy=true;rl?.startWorking();try{return await fn(shellAbort.signal);}finally{busy=false;shellAbort=null;rl?.stopWorking();}}});
  const communityCommand=communityCommands({ui:rl,store,runtime,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,command:line=>command(line),setRecovery:value=>{nextRecovery=value;},runTask:async fn=>{shellAbort=new AbortController();busy=true;rl?.startWorking();try{return await fn(shellAbort.signal);}finally{busy=false;shellAbort=null;rl?.stopWorking();}}});
- const insightCommand=insightCommands({ui:rl,store,project:()=>project,session:()=>session,mode:()=>mode,print,chat,selectSession:value=>{session=value;}});
- const workCommand=workCommands({ui:rl,store,runtime,vault,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;},insight:name=>insightCommand.command('/'+name,''),community:name=>['outbox','support','research','eval','lab'].includes(name)?continuityCommand.command('/'+name,''):communityCommand.command('/'+name,''),native,nativeVersion,runTask:async fn=>{shellAbort=new AbortController();busy=true;rl?.startWorking();try{return await fn(shellAbort.signal);}finally{busy=false;shellAbort=null;rl?.stopWorking();}},integrationLogin:async service=>{if(!rl)throw Error('Login needs an interactive terminal');nativeBusy=true;rl.pause();try{return await integrationLogin(service,project.path);}finally{nativeBusy=false;rl.resume();}}});
+ function showSession(value){
+  const id='personal:'+value.id,shown=rl?.hasChatChannel?.(id);if(rl)rl.setChatChannel(id);
+  print('Opened chat: '+value.title);
+  const all=(value.messages||[]).filter(m=>!m.agentId&&['user','assistant'].includes(m.role)&&m.content),messages=all.slice(-8);
+  if(!shown&&messages.length){if(all.length>messages.length||messages.some(m=>String(m.content).length>3000))print('Showing recent messages. Use /history for the full chat.');print(messages.map(m=>(m.role==='user'?'You':'APEX')+': '+String(m.content).slice(0,3000)).join('\n\n'));}
+ }
+ const insightCommand=insightCommands({ui:rl,store,project:()=>project,session:()=>session,mode:()=>mode,print,chat,selectSession:value=>{session=value;},openSession:showSession});
+ const workCommand=workCommands({ui:rl,store,runtime,vault,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;showSession(value);},insight:name=>insightCommand.command('/'+name,''),community:name=>['outbox','support','research','eval','lab'].includes(name)?continuityCommand.command('/'+name,''):communityCommand.command('/'+name,''),native,nativeVersion,runTask:async fn=>{shellAbort=new AbortController();busy=true;rl?.startWorking();try{return await fn(shellAbort.signal);}finally{busy=false;shellAbort=null;rl?.stopWorking();}},integrationLogin:async service=>{if(!rl)throw Error('Login needs an interactive terminal');nativeBusy=true;rl.pause();try{return await integrationLogin(service,project.path);}finally{nativeBusy=false;rl.resume();}}});
  const extensionCommand=extensionCommands({store,runtime,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,chat,secret:async title=>{if(!rl)throw Error('Hidden credentials need an interactive terminal');return (await rl.question(title,{secret:true})).trim();},confirm:async message=>rl?/^y(?:es)?$/i.test((await rl.question(message+' [y/N]')).trim()):options.approve===true});
 
  const cacheCommand=cacheCommands({store,print,session:()=>session,model:()=>model,setVisible:visible=>{if(rl){rl.footer.cacheVisible=visible;rl.refreshFooter();}}});
@@ -414,6 +423,7 @@ export async function run(args=process.argv.slice(2)){
   if(name==='/exit'||name==='/quit'){closing=true;return;}
 
   if((personalTurns.size||groupControl?.activeCount)&&!['/tabs','/group','/history','/usage','/help','/exit','/quit','/attention','/perf','/health','/evidence','/history-search'].includes(name))throw Error('An agent is active. Switch tabs, send steering or cancel before changing configuration.');
+  if(groupControl?.tab==='group'&&(['/new','/resume','/sessions','/project','/fork','/repo'].includes(name)||name==='/share'&&(!rest||rest.startsWith('import ')))){rl?.hideLastSubmittedCommand?.();await groupControl.personal();}
   if(guided&&await guidedControl(name,rest))return;
   if(await mcpPolicyControl.command(name,rest))return;
   if(await inspectorControl.command(name,rest))return;
@@ -539,17 +549,18 @@ export async function run(args=process.argv.slice(2)){
 
   if(name==='/models'){const providers=await runtime.listProviders(),models=await runtime.listModels(Object.hasOwn(providers,rest)?rest:undefined);return print(models.filter(m=>!rest||m.id.toLowerCase().includes(rest.toLowerCase())).map(m=>`${m.id} · ${m.inputPrice==null?'price unknown; configure /pricing':`$${(m.inputPrice*1e6).toFixed(3)}/M input, $${(m.outputPrice*1e6).toFixed(3)}/M output`}${m.priceSource?' (estimate)':''}`).join('\n')||'No matching models discovered. Login to that provider, or select its exact provider:model ID. Tool support depends on the selected model.');}
 
-  if(name==='/new'){session=await store.createSession({projectId:project.id,title:rest||'Terminal chat'});return print('Session: '+session.id);}
+  if(name==='/new'){session=await store.createSession({projectId:project.id,title:rest||'New chat'});showSession(session);return;}
 
+  if(name==='/sessions'&&rl&&!rest)return insightCommand.command('/resume','');
   if(name==='/sessions'){return print((await store.listSessions(project.id)).map((s,i)=>`${i+1}. ${s.id}  ${s.title} (${s.messageCount} messages)`).join('\n')||'No saved chats.');}
 
-  if(name==='/resume'){const rows=await store.listSessions(project.id),id=/^\d+$/.test(rest)?rows[Number(rest)-1]?.id:rest;if(!rows.some(s=>s.id===id))throw Error('Choose a chat from /sessions');session=await store.getSession(id);return print('Resumed '+session.title);}
+  if(name==='/resume'){const rows=await store.listSessions(project.id),id=/^\d+$/.test(rest)?rows[Number(rest)-1]?.id:rest;if(!rows.some(s=>s.id===id))throw Error('Choose a chat from /sessions');session=await store.getSession(id);showSession(session);return;}
 
   if(name==='/history'){return print((await store.getSession(session.id)).messages.map(m=>`${m.role}${m.agentId?' ['+m.agentId.slice(0,8)+']':''}: ${m.content}`).join('\n\n'));}
 
-  if(name==='/usage'){const messages=(await store.getSession(session.id)).messages,usage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage);return print(JSON.stringify({calls:usage.length,inputTokens:usage.every(u=>u.inputTokens!=null)?usage.reduce((a,u)=>a+u.inputTokens,0):null,outputTokens:usage.every(u=>u.outputTokens!=null)?usage.reduce((a,u)=>a+u.outputTokens,0):null,cost:usage.length&&usage.every(u=>u.cost!=null)?usage.reduce((a,u)=>a+u.cost,0):null},null,2));}
+  if(name==='/usage'){const messages=(await store.getSession(session.id)).messages;return print(usageSummary(messages));}
 
-  if(name==='/project'){if(rest){project=await store.createProject({name:path.basename(path.resolve(rest)),path:path.resolve(rest)});session=await store.createSession({projectId:project.id,title:'Terminal chat'});}return print(project.path);}
+  if(name==='/project'){if(rest){project=await store.createProject({name:path.basename(path.resolve(rest)),path:path.resolve(rest)});session=await store.createSession({projectId:project.id,title:'New chat'});showSession(session);}return print('Project: '+project.path);}
 
   if(name==='/memory'){if(rest.startsWith('add '))await store.addMemory({projectId:project.id,text:rest.slice(4)});else if(rest.startsWith('delete '))await store.deleteMemory(rest.slice(7));return print((await store.listMemory(project.id)).map(m=>`${m.id}  ${m.text}`).join('\n')||'No saved notes.');}
 
@@ -594,7 +605,7 @@ export async function run(args=process.argv.slice(2)){
   if((await store.readSettings()).onboardingVersion<2||!(await store.readSettings()).onboardingVersion){
    try{await setup();}catch(error){if(closing)return;print('Setup incomplete: '+error.message+'. Saved choices are retained. /setup retries the guide.');}
   }
-  if(options.continue){const next=await rl.dialog({title:'Resume project',description:session.title,items:[{value:'continue',label:'Continue chat'},{value:'handoff',label:'Inspect the project handoff first'}]});if(next==='handoff')await insightCommand.handoffMenu();}
+  if(options.continue){if(session.messages?.length)showSession(session);const next=await rl.dialog({title:'Resume project',description:session.title,items:[{value:'continue',label:'Continue chat'},{value:'handoff',label:'Inspect the project handoff first'}]});if(next==='handoff')await insightCommand.handoffMenu();}
   if(!model)print('First run: /setup guides provider, model, price and Plan mode. /collaborate walks through a two-person project.');
 
   while(!closing){
@@ -613,7 +624,10 @@ export async function run(args=process.argv.slice(2)){
 
    if(!line)continue;
    try{
-    if(line.startsWith('/')&&!rl.lastSubmission?.pasted)await command(line);
+    if(line.startsWith('/')){
+     const action=await classifyInput(rl,line,rl.lastSubmission?.pasted,{destination:groupControl?.tab==='group'?'group':'agent'});
+     if(action==='command')await command(line);else if(action==='message'&&!await groupControl.submit(line)){const task=chat(line).catch(error=>print('APEX: '+error.message));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
+    }
     else if(line.startsWith('!')){
      if(personalTurns.size||groupControl.activeCount)throw Error('Finish or cancel active work before entering a local shell command');
      if(rl.lastSubmission?.pasted&&!await shellContext.confirm('Run this pasted shell command locally? Shells are not sandboxed.')){print('Command not executed or sent to the model.');continue;}

@@ -32,7 +32,7 @@ export function guidedCommands(c){
 
   if(name==='/mcp'&&['setup','add','browse','install','auth','enable','disable','inspect','connect','remove'].includes(rest)){await mcpMenu(c,rest==='browse'||rest==='install'?'browse':undefined);return true;}
 
-  if(name==='/vault'&&(['setup','init'].includes(rest)||!rest&&!(await c.store.getProject(c.project().id)).vaultPath)){if(c.mode()==='plan')throw Error('Switch to Build before setting up a vault');await vaultSetupMenu(c);return true;}
+  if(name==='/vault'&&(['setup','init'].includes(rest)||!rest&&!(await c.store.getProject(c.project().id)).vaultPath)){if(c.mode()==='plan'){const decision=await choose('Set up a vault?', [item(false,'Stay in Plan'),item(true,'Switch to Build','Approvals remain enabled')]);if(!decision)return true;await c.setPermissions('ask');}await vaultSetupMenu(c);return true;}
 
   if(name==='/room'&&['create','join'].includes(rest.trim())){
    if(rest.trim()==='join'){await send('/room join');return true;}

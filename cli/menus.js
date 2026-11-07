@@ -24,8 +24,8 @@ export async function modelMenu(c,{configure=false}={}){
   if(action==='add'){const key=await field(ui,'API key · '+provider,'',true);if(!key)return null;await c.vault.set(provider,key);c.runtime.invalidateModels();}
  }
  ui.showLoading?.('Finding models','Looking up available models from '+(config.name||provider)+'...');
- const rows=await c.runtime.listModels(provider),choice=await ui.dialog({title:'Choose model · '+provider,description:rows.length?'Search with arrows or type an exact ID. No model request.':'No models found. Check your provider connection, or type an exact model ID.',allowCustom:true,items:rows.map(m=>item(m.id,m.id.slice(provider.length+1),m.contextLength?Math.round(m.contextLength/1000)+'k context':''))});
- if(choice===null)return null;
+ const rows=await c.runtime.listModels(provider);let choice=await ui.dialog({title:'Choose model · '+provider,description:rows.length?'Search and select a model, or choose Enter exact model ID.':'No models found. Check the connection or choose Enter exact model ID.',items:[...rows.map(m=>item(m.id,m.id.slice(provider.length+1),m.contextLength?Math.round(m.contextLength/1000)+'k context':'')),item('__apex_manual_model__','Enter exact model ID','Use an ID from your provider')]});
+ if(choice===null)return null;if(choice==='__apex_manual_model__'){choice=await field(ui,'Exact model ID','Paste the ID from your provider');if(!choice)return null;}
  const id=choice.startsWith(provider+':')?choice:provider+':'+choice;
  if(id.length>300||/\s|[\x00-\x1f]/.test(id)||id===provider+':')throw Error('Use an exact model ID');
  const row=rows.find(m=>m.id===id),previous=(await c.store.readSettings()).modelPrices?.[id];let rates;
