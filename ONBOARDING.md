@@ -87,3 +87,12 @@ Advanced saved settings support `maxToolTurns` (integer 1–100, default 32), `m
 ### Bounded execution and handoff
 
 Runs with at least three model requests reserve the last request for a summary without executable tools; it is part of the existing maxToolTurns and spending allowance, not an additional request. A limit stop remains incomplete and returns a nonzero CLI exit, with saved changes and actual check evidence. Two failures of the same verification command against unchanged bounded source block another identical run until the source changes; narrower diagnostics remain available. Windows timeout/cancel/output-limit handling terminates the owned tree while the parent exists. Deliberately detached descendants or a parent that exits before cleanup are not guaranteed to be contained; cleanup uncertainty is reported. Host commands remain outside an OS sandbox.
+
+
+## Clipboard and room setup
+
+Press **F7** to paste into the chat or any popup field without submitting. Ctrl+V also works when your terminal forwards it. Press **F6** to copy the current expanded draft or selected menu value. For transcript text, use your terminal text selection and copy shortcut (usually Ctrl+Shift+C; hold Shift while selecting if a popup captures the mouse). Hidden credentials cannot be copied. Invitation popups explicitly allow copying with F6, without printing the invitation into chat. Clipboard contents are not cleared automatically.
+
+Every popup supplies a short explanation and navigation hints. `/room join` takes a single invitation, including its server address. The owner uses `/room invite`, presses F6, and sends that code privately; their friend opens `/room join` and presses F7.
+
+`/room create` offers previously used collaboration servers and the current group before asking for a new address. The first administrator connection needs the HTTPS server address and owner token. An optional confirmation saves that token encrypted on this computer, so future room creation on the same server does not ask again. APEX does not provision a public server automatically. No server is started and no credentials are stored merely by opening the menu.

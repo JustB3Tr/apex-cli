@@ -76,3 +76,9 @@ test('command picker opens a setup menu instead of dumping help text',()=>fixtur
  const answers=['/room','join','join'],sent=[],titles=[];const control=guidedCommands({store,project:()=>project,ui:{commands:[{command:'/room',description:'Rooms'}],dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async line=>sent.push(line)});
  await control('/menu');assert.equal(titles[0],'Commands');assert.equal(sent[0],'/room join');
 }));
+
+test('room wizard reuses known server addresses without asking for an IP',()=>fixture(async({store,project})=>{
+ await store.writeSettings({roomServers:['https://collab.example']});const sent=[],answers=['https://collab.example'];
+ const control=guidedCommands({store,project:()=>project,ui:{dialog:async o=>{assert.ok(o.items.some(i=>i.value==='https://collab.example'));return answers.shift();}},dispatch:async line=>sent.push(line)});
+ await control('/room','create');assert.deepEqual(sent,['/room create https://collab.example']);
+}));

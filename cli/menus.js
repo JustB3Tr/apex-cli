@@ -85,7 +85,25 @@ export async function effortMenu(c,value){
 export async function mcpMenu(c,id){
  return c.ui.withOverlay(async()=>{
   let rows=(await c.runtime.listMcp()).filter(r=>!r.projectId||r.projectId===c.project().id);
-  if(!id)id=await c.ui.dialog({title:'MCP servers',description:'Active = connected. Inactive servers do not start here.',items:[...rows.map(r=>item(r.id,r.name,r.connected?'active':r.enabled===false?'disabled':'inactive')),item('browse','Add from marketplace'),item('custom','Set up custom MCP')]});
+  if(!id)id=await c.ui.dialog({title:'MCP servers',description:'Active = connected. Inactive servers do not start here.',items:[...rows.map(r=>item(r.id,r.name,r.connected?'active':r.enabled===false?'disabled':'inactive')),item('browse','Add from marketplace'),item('roblox','Roblox Studio','Built-in local connection; no extra plugin download'),item('paste','Paste MCP configuration','Use the JSON provided by the tool publisher'),item('custom','Set up custom MCP','Advanced: executable or HTTP address')]});
+  if(id==='roblox'){
+   if(c.mode()==='plan')throw Error('Switch to Build before setting up MCP');
+   const existing=rows.find(r=>r.name==='Roblox_Studio');if(existing)return mcpMenu(c,existing.id);
+   const recipe=process.platform==='win32'?{command:'cmd.exe',args:['/d','/c','cd /d "%LOCALAPPDATA%\\Roblox" && mcp.bat'],envNames:['LOCALAPPDATA','USERPROFILE','APPDATA']}:{command:'/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP',args:[]};
+   if(!['win32','darwin'].includes(process.platform))throw Error('Roblox Studio requires Windows or macOS');
+   if(await yes(c.ui,'Connect Roblox Studio setup?','Open Studio and your game. In Assistant > Manage MCP Servers, enable Studio as MCP server. This saves the connection; approve Connect next.')){
+    const saved=await c.runtime.addMcp({name:'Roblox_Studio',type:'stdio',projectId:c.project().id,...recipe});return mcpMenu(c,saved.id);
+   }return;
+  }
+  if(id==='paste'){
+   if(c.mode()==='plan')throw Error('Switch to Build before setting up MCP');
+   const text=await field(c.ui,'Paste MCP configuration','Publisher JSON, not API keys');if(!text)return;
+   let value;try{value=JSON.parse(text);}catch{throw Error('Paste valid JSON from the server setup instructions');}
+   let recipe=value;
+   if(value?.mcpServers){const entries=Object.entries(value.mcpServers);if(!entries.length)throw Error('No servers in this configuration');const name=entries.length===1?entries[0][0]:await c.ui.dialog({title:'Choose server to add',items:entries.map(([name])=>item(name,name))});if(!name)return;recipe={name,...value.mcpServers[name]};}
+   if(!recipe||typeof recipe!=='object'||Array.isArray(recipe))throw Error('Paste a single server object or mcpServers configuration');
+   if(await yes(c.ui,'Save pasted MCP setup?','Review the publisher. Do not include literal secrets; use Configure credentials afterward. No server starts until you approve Connect.')){const saved=await c.runtime.addMcp({...recipe,type:recipe.type||(recipe.url?'http':'stdio'),projectId:c.project().id});return mcpMenu(c,saved.id);}return;
+  }
   if(id==='custom'){
    if(c.mode()==='plan')throw Error('Switch to Build before installing MCP');
    const name=await field(c.ui,'Server name');if(!name)return;

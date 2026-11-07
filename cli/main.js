@@ -180,6 +180,8 @@ Auto may approve bounded project source/text writes and literal location/time in
 Other actions still ask. Esc or Ctrl+C cancels an active turn. Shells are not OS sandboxes.
 
 Input: arrows edit, up/down recall history, Ctrl+A/E move, Ctrl+U/K clear.
+F6 copies the draft or selected menu value; F7 or Ctrl+V pastes without submitting.
+Use terminal selection + Ctrl+Shift+C to copy output. Hidden credentials cannot be copied.
 
 Bracketed multiline pastes collapse to [Pasted N lines]; content is preserved.
 
@@ -304,7 +306,7 @@ export async function run(args=process.argv.slice(2)){
 
  }});
 
- const features=featureCommands({store,celebrate:async value=>rl?rl.celebrate(value):print('✓ '+value.title+' '+value.detail),pendingApprovals:()=>pendingApprovals.size,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;},selectProject:async folder=>{project=await store.createProject({name:path.basename(folder),path:folder});session=await store.createSession({projectId:project.id,title:'Terminal chat'});},secret:async title=>{if(!rl)throw Error('Use an interactive terminal for hidden group credentials');return (await rl.question(title,{secret:true})).trim();},confirm:async message=>rl?/^y(?:es)?$/i.test((await rl.question(message+' [y/N]')).trim()):options.approve===true});
+ const features=featureCommands({ui:rl,store,celebrate:async value=>rl?rl.celebrate(value):print('✓ '+value.title+' '+value.detail),pendingApprovals:()=>pendingApprovals.size,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;},selectProject:async folder=>{project=await store.createProject({name:path.basename(folder),path:folder});session=await store.createSession({projectId:project.id,title:'Terminal chat'});},secret:async title=>{if(!rl)throw Error('Use an interactive terminal for hidden group credentials');return (await rl.question(title,{secret:true})).trim();},confirm:async message=>rl?/^y(?:es)?$/i.test((await rl.question(message+' [y/N]')).trim()):options.approve===true});
 
  const chat=async (message,extra={})=>{
 
