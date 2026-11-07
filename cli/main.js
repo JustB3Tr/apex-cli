@@ -297,7 +297,7 @@ export async function run(args=process.argv.slice(2)){
 
   else if(event.type==='attention')print('Waiting for human review · '+(event.questionId||event.id||'')+' · /attention');
   else if(event.type==='steering')print('Steering '+event.status+' · '+event.id);
-  else if(event.type==='error'){rl?.setLiveResponse('');print(`APEX stopped: ${event.message}`);}
+  else if(event.type==='error'){rl?.setLiveResponse('');lastPrinted=`APEX stopped: ${event.message}`;print(lastPrinted);}
 
   else if(event.type==='context'&&!options.json){lastProjection=event;if(event.omittedTurns||event.missingResults||event.invalidExchanges||event.orphanResults)print(`Context: ${event.includedTurns}/${event.sourceTurns} saved turns included; ${event.missingResults} tool outcomes unknown. Original history preserved. /context inspect`);refreshDashboard().catch(()=>{});}
   else if(event.type==='usage'&&!options.json){refreshDashboard().catch(()=>{});if(rl&&!event.agentId&&event.sessionId===session.id&&event.model===model)rl.footer.cache=event.cache;}
