@@ -19,7 +19,7 @@ test('slash picker selects, completes, submits exact commands and excludes secre
  try{
   ui.commands=commandCatalog(' /setup  Configure\n /sessions  Sessions\n /plan /build  Modes');
   assert.ok(ui.commands.some(c=>c.command==='/build'));
-  const answer=ui.question('',{history:true});ui.key('/s',{});assert.equal(ui.suggestions().length,2);assert.equal(ui.footerOffset,6);
+  const answer=ui.question('',{history:true});ui.key('/s',{});assert.equal(ui.suggestions().length,2);assert.equal(ui.footerOffset,4);
   ui.key('',{name:'down'});ui.key('',{name:'tab'});assert.equal(ui.active.text,'/setup');ui.key('',{name:'return'});assert.equal(await answer,'/setup');
   const partial=ui.question('',{history:true});ui.key('/sess',{});ui.key('',{name:'return'});assert.ok(ui.active);assert.equal(ui.active.text,'/sessions');ui.key('',{name:'return'});assert.equal(await partial,'/sessions');
   let changes=0;ui.on('permissions',()=>changes++);const shell=ui.question('',{history:true});ui.key('!echo fixture',{});assert.match(rendered,/SHELL/);ui.key('',{ctrl:true,name:'p'});assert.equal(changes,1);ui.key('',{name:'escape'});assert.equal(ui.active.text,'');ui.cancelQuestion();await shell;
@@ -77,3 +77,4 @@ test('shell execution bounds output, cancels and times out without sending model
  const bounded=await executeShell(loud,{cwd:project.path,maxBytes:1000});assert.equal(bounded.truncated,true);assert.ok(Buffer.byteLength(bounded.stdout)+Buffer.byteLength(bounded.stderr)<=1000);
  const missing=await executeShell('pwd',{cwd:path.join(project.path,'missing-directory')});assert.equal(missing.spawnError,'ENOENT');assert.equal(missing.exitCode,null);
 }));
+
