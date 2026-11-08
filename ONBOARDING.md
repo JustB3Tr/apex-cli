@@ -30,6 +30,8 @@ Long chats use complete bounded historical turns. `/context inspect` explains om
 
 Type `/` in the main composer for matching commands. Continue typing to filter; arrows select, Tab completes, and Enter completes a partial command or submits an exact one. Escape dismisses the menu. Secret and confirmation prompts have no command suggestions. Multiline pastes stay collapsed and preserve their content.
 
+You can also search by what you want to do: try `/friend` to find room setup, `/notes` to find the vault, or `/roblox` to find MCP tools. Choose a suggestion and press Enter again to open it. `/help` opens a searchable action menu; select an action to see its next steps.
+
 The bottom-left bar shows Plan/Build and effective permissions. Ctrl+P cycles Ask, Auto, and read-only; `/permissions ask|auto|read-only` selects directly. Shift+Tab still switches Plan/Build. Selecting Ask or Auto explicitly enters Build; read-only enters enforced Plan. `/build` leaves read-only using Ask, rather than silently restoring Auto.
 
 Auto uses a local rule set, not model self-approval: bounded project source/text writes may proceed, and exact `pwd` (plus `Get-Location` and `Get-Date` on Windows) may execute. Private paths, dot directories, dependency manifests, agent instruction files, unknown file types, escaping paths, other shell commands, MCP calls, delegation, memory changes and peer messages still ask. Auto decisions are recorded locally. This is not an OS sandbox, filesystem isolation, or protection from a separate program running under your account.

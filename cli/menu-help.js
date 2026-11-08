@@ -1,6 +1,7 @@
 // Short task-oriented explanations shared by every popup.
 export function menuHelp(title,{secret=false,items}={}){
  const t=String(title).toLowerCase();
+ if(/find an action/.test(t))return 'Search what you want to do, like model, friend or notes. Choose an action to open its menu.';
  if(/environment.*name/.test(t))return 'Enter variable names such as OPENROUTER_API_KEY, not their secret values. Save actual credentials through the hidden credential menu.';
  if(/argument/.test(t))return 'Paste one startup argument exactly as the server publisher specifies. For a complete JSON setup, return to MCP > Paste configuration.';
  if(/executable/.test(t))return 'Use the program path from the MCP publisher instructions. Easier option: return and choose Paste MCP configuration.';

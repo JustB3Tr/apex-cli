@@ -1,5 +1,6 @@
 import {systemClipboard} from './clipboard.js';
 import {menuHelp} from './menu-help.js';
+import {commandSearch,commandDescription} from './command-discovery.js';
 import {emitKeypressEvents} from 'node:readline';
 import {EventEmitter} from 'node:events';
 import {stripVTControlCharacters} from 'node:util';
@@ -59,7 +60,7 @@ export class TerminalUI extends EventEmitter{
  showLoading(title,description=''){if(!this.overlayDepth||this.active)return;const width=Math.max(1,this.width-4),row=Math.max(1,Math.floor((this.output.rows||24)/2));this.output.write('\x1b[2J'+`\x1b[${row};3H`+fit(fg(PALETTE.purple,clean(title)),width)+(description?`\x1b[${row+1};3H`+fit(fg(PALETTE.dim,clean(description)),width):''));}
  async vaultGraph(graph,state={}){if(!this.overlayDepth)return this.withOverlay(()=>this.vaultGraph(graph,state));return this.question('',{dialog:{graph,state:{selection:0,zoom:1,panX:0,panY:0,query:'',privateVisible:true,...state}}});}
  renderVaultGraph(){if(this.tinyScreen()){this.renderTinyScreen();return;}const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(4,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\r\n'));this.drawn=false;this.mouse(false);}
- dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const text=this.expanded().trim(),terms=text.toLowerCase().split(/\s+/).filter(Boolean),items=a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+String(item.value)+' '+(item.description||'')).toLowerCase().includes(term)));if(!a.dialog.allowCustom||!text||/\s/.test(text))return items;const exact=items.find(item=>String(item.value).toLowerCase()===text.toLowerCase()||item.label.toLowerCase()===text.toLowerCase());if(exact)return [exact,...items.filter(item=>item!==exact)];const custom={value:text,label:'Use exact ID: '+text,description:'Use the text you typed exactly'};return /[/:]/.test(text)||!items.length?[custom,...items]:[...items,custom];}
+ dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const text=this.expanded().trim(),terms=text.toLowerCase().split(/\s+/).filter(Boolean),items=a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+String(item.value)+' '+(item.description||'')+' '+(item.search||'')).toLowerCase().includes(term)));if(!a.dialog.allowCustom||!text||/\s/.test(text))return items;const exact=items.find(item=>String(item.value).toLowerCase()===text.toLowerCase()||item.label.toLowerCase()===text.toLowerCase());if(exact)return [exact,...items.filter(item=>item!==exact)];const custom={value:text,label:'Use exact ID: '+text,description:'Use the text you typed exactly'};return /[/:]/.test(text)||!items.length?[custom,...items]:[...items,custom];}
  mouse(enabled){if(this.mouseEnabled===enabled)return;this.mouseEnabled=enabled;this.output.write(enabled?'\x1b[?1000h\x1b[?1006h':'\x1b[?1000l\x1b[?1006l');}
  tinyScreen(){return (this.output.rows||24)<6||(this.output.columns||80)<12;}
  renderTinyScreen(){const width=Math.max(1,(this.output.columns||80)-1),lines=['APEX: enlarge terminal','Esc returns without selecting'].slice(0,this.output.rows||24);this.output.write('\x1b[2J\x1b[H'+lines.map(line=>fit(line,width)).join('\r\n'));this.dialogBounds={left:1,right:width,top:1,bottom:lines.length};this.dialogHits=[];this.drawn=false;this.mouse(false);}
@@ -67,7 +68,7 @@ export class TerminalUI extends EventEmitter{
   if(this.tinyScreen()){this.renderTinyScreen();return;}
   const a=this.active,d=a.dialog,w=Math.min(76,this.width),inner=Math.max(1,w-4),height=Math.max(6,this.output.rows||24),items=this.dialogItems();
   a.selection=Math.min(a.selection||0,Math.max(0,items.length-1));
-  const border=s=>fg(PALETTE.gray,s),dim=s=>fg(PALETTE.dim,s),title=bold(fg(PALETTE.purple,clean(d.title)));
+  const border=s=>fg(PALETTE.purple,s),dim=s=>fg(PALETTE.dim,s),title=bold(fg(PALETTE.purple,clean(d.title)));
   let lines=[],inputIndex,visibleRows=[];
   if(a.helpExpanded){
    const text=wrapCells(clean(d.description)+' '+(d.items?'Type to filter the choices, then use Up/Down and Enter.':'Type or paste a value, then press Enter. Hidden fields are never copied.')+' F6 copies your draft or choice. F7 pastes without submitting. F1 or Esc returns to your form.',inner),count=Math.max(1,height-6);
@@ -81,12 +82,12 @@ export class TerminalUI extends EventEmitter{
    lines.push(fg(PALETTE.cyan,prefix)+(a.secret?(a.text?'[hidden]':dim(d.defaultValue??d.placeholder)):clean(editor.text)||dim(d.defaultValue??d.placeholder)));
    const hint=inner<58?(d.items?'↑↓ Enter Esc F1':'Enter Esc F1'):(d.items?'↑↓ choose · Enter select · Esc cancel · F1 help':'Enter continue · Esc cancel · F1 help');
    const footer=[dim(this.clipboardNotice||hint),...(height>=14?[dim('F6 copy · F7 paste')]:[])];
-   const selected=items[a.selection],details=height>=22&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,2):[];
+   const selected=items[a.selection],details=height>=16&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,height>=22?2:1):[];
    if(d.items){
     if(height>=14)lines.push('');
     const count=Math.max(1,Math.min(7,height-2-lines.length-footer.length-details.length-(details.length?1:0))),start=Math.max(0,Math.min(a.selection-count+1,Math.max(0,items.length-count))),rows=items.slice(start,start+count);
     visibleRows=rows.map((item,i)=>({item,line:lines.length+i}));
-    lines.push(...rows.map((item,i)=>(start+i===a.selection?fg(PALETTE.purple,'› '):'  ')+clean(item.label)));
+    lines.push(...rows.map((item,i)=>{const label=clean(item.label),selected=start+i===a.selection,heading=selected?fg(PALETTE.purple,'› '+label):'  '+label;return d.title==='Find an action'&&inner>=48&&item.description?heading+' '.repeat(Math.max(2,20-cellWidth(label)))+dim(clean(item.description)):heading;}));
     if(!items.length)lines.push(dim(d.allowCustom?'Enter uses this exact ID':'No matches. Clear search to try again.'));
     if(details.length)lines.push('',...details.map(dim));
     this.dialogRange={start,end:start+rows.length,total:items.length};
@@ -110,7 +111,7 @@ export class TerminalUI extends EventEmitter{
   if(this.active?.history&&this.chatTabs&&this.inputScreenRow&&this.inputScreenRow+2===y){this.emit('tabs');return;}
   if(this.active?.history&&this.expandedLayout&&this.inputScreenRow){const hit=this.dashboardHits?.find(h=>this.inputScreenRow+h.offset===y);if(hit)this.emit('mcp',hit.id);}
  }
- suggestions(){const a=this.active;if(!a?.history||a.secret||a.dismissed||!/^\/[^\s]*$/.test(a.text))return [];return (this.commands||[]).filter(c=>c.command.startsWith(a.text.toLowerCase())).slice(0,6);}
+ suggestions(){const a=this.active;if(!a?.history||a.secret||a.dismissed||!/^\/[^\s]*$/.test(a.text))return [];const query=a.text.slice(1).toLowerCase(),commands=this.commands||[],prefix=commands.filter(c=>c.command.startsWith('/'+query));return (prefix.length?prefix:commands.filter(c=>((c.description||'')+' '+commandSearch(c.command)).toLowerCase().includes(query))).slice(0,6);}
  clear(){if(!this.drawn)return;this.output.write('\r'+(this.cursorRow?`\x1b[${this.cursorRow}A`:'')+'\x1b[J');this.drawn=false;this.cursorRow=0;}
  render(){
   if(this.active?.dialog?.graph){this.renderVaultGraph();return;}
@@ -120,7 +121,7 @@ export class TerminalUI extends EventEmitter{
   const display=this.display(visible),before=this.display(graphemes(a.text).slice(shell?1:0,a.cursor).join(''));
   const win=inputWindow(display,graphemes(before).length,capacity),border=s=>fg(PALETTE.gray,s),empty=border('│')+' '.repeat(width-2)+border('│');
   const suggestions=this.suggestions();a.selection=Math.min(a.selection||0,Math.max(0,suggestions.length-1));
-  let menu=suggestions.map((c,i)=>fit((i===a.selection?' > ':'   ')+c.command+'  '+c.description,width));
+  let menu=suggestions.map((c,i)=>fit((i===a.selection?' > ':'   ')+c.command+'  '+commandDescription(c.command,c.description),width));
   let dashboard=this.expandedLayout&&a.history?(this.dashboard||[]).filter(d=>d.id):[];
   const tabLines=a.history&&this.chatTabs?[fit(' '+terminalText(this.chatTabs),width)]:[];
   const progress=a.history&&this.started&&(!this.workChannel||this.workChannel===this.chatChannel)?[fit(' '+terminalText(this.activity||'Working'),width)]:[];

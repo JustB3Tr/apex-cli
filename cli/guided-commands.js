@@ -1,4 +1,5 @@
 import {menuHelp} from './menu-help.js';
+import {commandSearch,commandDescription} from './command-discovery.js';
 import {extensionManager} from '../server/extensions.js';
 
 import {modelMenu,mcpMenu,vaultSetupMenu,spendingMenu} from './menus.js';
@@ -21,7 +22,7 @@ export function guidedCommands(c){
 
   if(['/help','/menu'].includes(name)&&!rest){
    const common=['/setup','/model','/permissions','/effort','/new','/resume','/room','/mcp','/vault','/usage'];const commands=(c.ui.commands||[]).filter(x=>!['/help','/menu'].includes(x.command)).sort((a,b)=>(common.includes(a.command)?common.indexOf(a.command):100)-(common.includes(b.command)?common.indexOf(b.command):100));
-   const selected=await choose('Commands',commands.map(x=>item(x.command,x.command,x.description)));
+   const selected=await choose('Find an action',commands.map(x=>({...item(x.command,x.command,commandDescription(x.command,x.description)),search:commandSearch(x.command)})));
    if(!await run(selected,''))await send(selected);return true;
   }
   let providerAction;
@@ -97,7 +98,7 @@ export function guidedCommands(c){
 
    '/pack':[['inspect','Inspect tool pack'],['install','Install tool pack']],
 
-   '/room':[['status','Room status'],['create','Create room'],['join','Join using invitation'],['invite','Create invitation'],['members','Members'],['pull','Sync messages'],['say','Send message'],['leave','Leave room']],
+   '/room':[['status','Room status','See the room connected to this project'],['create','Create room','Use a collaboration server to start a shared room'],['join','Join using invitation','Paste the invitation your friend sent you'],['invite','Create invitation','Copy an invitation and send it privately'],['members','Members','See who is in the room'],['pull','Sync messages','Fetch the latest shared messages'],['say','Send message','Write a message to the shared room'],['leave','Leave room','Disconnect this project from the room']],
 
    '/memory':[['find','Search project memory']],
 
@@ -107,7 +108,7 @@ export function guidedCommands(c){
 
    const title=name==='/repo'?'Repository':name[1].toUpperCase()+name.slice(2);
 
-   const action=await choose(title,choices[name].map(([v,l])=>item(v,l)));let arg='';
+   const action=await choose(title,choices[name].map(([v,l,d])=>item(v,l,d)));let arg='';
 
    if(name==='/repo'&&action==='clone')arg=' '+JSON.stringify({remote:await ask('Git remote URL'),destination:await ask('Destination folder')});
 
