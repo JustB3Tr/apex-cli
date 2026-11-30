@@ -34,7 +34,7 @@ export function inspectorCommands(c){
   }
   if(name==='/task-brief'){await brief();return true;}
   if(name==='/history-search'){show(await api.search(c.project().id,rest,{shared:c.project().contextMode==='shared'}));return true;}
-  if(name==='/evidence'){show(await api.evidence(c.project().id,rest.trim()));return true;}
+  if(name==='/evidence'){if(!rest.trim()){c.print('Usage: /evidence JOB_ID. Find job IDs with /board or /timeline.');return true;}show(await api.evidence(c.project().id,rest.trim()));return true;}
   if(name==='/perf'){show(await api.performance(c.project().id));return true;}
   if(name==='/health'){show(await api.health(c.project().id));return true;}
   if(name==='/isolation'){await isolation();return true;}

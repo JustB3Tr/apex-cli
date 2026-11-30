@@ -46,7 +46,7 @@ async function consumeSSE(response,{signal,maxBytes,maxEventBytes,onEvent}){
  finally{signal?.removeEventListener('abort',abort);reader.releaseLock();}
 }
 
-function chatAdapter(text){
+function chatAdapter(text,think=async()=>{}){
  let ended=false,finished=false,usage=null,id,model,providerError;const message={role:'assistant',content:''},calls=new Map();let finishReason=null,nativeFinishReason=null;
  return {
   get usage(){return usage;},
@@ -60,10 +60,11 @@ function chatAdapter(text){
    for(const choice of value.choices){
     if(choice.index!==undefined&&choice.index!==0)throw invalid('multiple completion choices are unsupported');
     const delta=choice.delta||{};if(!object(delta))throw invalid('invalid delta');
-    if(finished&&(delta.content||delta.tool_calls?.length||delta.reasoning_content))throw invalid('content after finish reason');
+    if(finished&&(delta.content||delta.tool_calls?.length||delta.reasoning_content||delta.reasoning))throw invalid('content after finish reason');
     if(delta.role!==undefined&&delta.role!=='assistant')throw invalid('unexpected message role');
     if(delta.content!==undefined&&delta.content!==null){append(message,'content',delta.content);await text(delta.content);}
-    if(delta.reasoning_content!==undefined)append(message,'reasoning_content',delta.reasoning_content);
+    if(delta.reasoning_content!==undefined){append(message,'reasoning_content',delta.reasoning_content);if(typeof delta.reasoning_content==='string')await think(delta.reasoning_content);}
+    if(delta.reasoning!==undefined&&delta.reasoning!==null&&typeof delta.reasoning==='string'){append(message,'reasoning_content',delta.reasoning);if(delta.reasoning)await think(delta.reasoning);}
     if(delta.refusal!==undefined&&delta.refusal!==null)append(message,'refusal',delta.refusal);
     if(delta.tool_calls!==undefined){
      if(!Array.isArray(delta.tool_calls))throw invalid('invalid tool call delta');
@@ -155,13 +156,14 @@ function googleAdapter(text){
  * Text callbacks are display-only. Failed/partial streams never yield a final
  * assistant message and must never cause an automatic paid-request replay.
  */
-export async function readModelResponse(response,{provider={},onText,signal,maxBytes=MAX_BYTES,maxEventBytes=MAX_EVENT_BYTES}={}){
+export async function readModelResponse(response,{provider={},onText,onReasoning,signal,maxBytes=MAX_BYTES,maxEventBytes=MAX_EVENT_BYTES}={}){
  if(typeof provider==='string')provider={protocol:provider};
  if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>16*1024*1024||!Number.isSafeInteger(maxEventBytes)||maxEventBytes<1||maxEventBytes>maxBytes)throw Error('Invalid model response byte limits');
  if(!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')){const data=await boundedJSON(response,{maxBytes});if(completionDiagnostics(provider,data).status!=='complete')checked(data,provider);return data;}
  let partialText='',adapter;
  const text=async value=>{if(!value)return;partialText=(partialText+value).slice(0,16000);if(onText)await onText(value);};
- const protocol=provider.protocol||'openai-compatible';adapter=protocol==='responses'?responsesAdapter(text):protocol==='anthropic'?anthropicAdapter(text):protocol==='google'?googleAdapter(text):chatAdapter(text);
+ const think=async value=>{if(!value)return;if(onReasoning)await onReasoning(value);};
+ const protocol=provider.protocol||'openai-compatible';adapter=protocol==='responses'?responsesAdapter(text):protocol==='anthropic'?anthropicAdapter(text):protocol==='google'?googleAdapter(text):chatAdapter(text,think);
  try{await consumeSSE(response,{signal,maxBytes,maxEventBytes,onEvent:(name,data)=>adapter.event(name,data)});return checked(adapter.finish(),provider);}
  catch(cause){const known=typeof cause?.code==='string'&&cause.code.startsWith('APEX_'),error=known?cause:new Error(cause?.message||String(cause),{cause});if(!known){error.code=signal?.aborted?'APEX_STREAM_CANCELLED':cause instanceof SyntaxError?'APEX_STREAM_INVALID':'APEX_STREAM_INTERRUPTED';error.category=signal?.aborted?'cancelled':cause instanceof SyntaxError?'protocol':'transport';}error.partialText=partialText;error.usage??=adapter.usage;error.billingOutcome='unknown';throw error;}
 }

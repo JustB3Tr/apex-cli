@@ -22,7 +22,7 @@ test('slash picker selects, completes, submits exact commands and excludes secre
   const answer=ui.question('',{history:true});ui.key('/s',{});assert.equal(ui.suggestions().length,2);assert.equal(ui.footerOffset,4);
   ui.key('',{name:'down'});ui.key('',{name:'tab'});assert.equal(ui.active.text,'/setup');ui.key('',{name:'return'});assert.equal(await answer,'/setup');
   const partial=ui.question('',{history:true});ui.key('/sess',{});ui.key('',{name:'return'});assert.ok(ui.active);assert.equal(ui.active.text,'/sessions');ui.key('',{name:'return'});assert.equal(await partial,'/sessions');
-  let changes=0;ui.on('permissions',()=>changes++);const shell=ui.question('',{history:true});ui.key('!echo fixture',{});assert.match(rendered,/SHELL/);ui.key('',{ctrl:true,name:'p'});assert.equal(changes,1);ui.key('',{name:'escape'});assert.equal(ui.active.text,'');ui.cancelQuestion();await shell;
+  let changes=0;ui.on('palette',()=>changes++);const shell=ui.question('',{history:true});ui.key('!echo fixture',{});assert.match(rendered,/SHELL/);ui.key('',{ctrl:true,name:'p'});assert.equal(changes,1);ui.key('',{name:'escape'});assert.equal(ui.active.text,'');ui.cancelQuestion();await shell;
   const pasted=ui.question('',{history:true});ui.insertPaste('!echo pasted');ui.key('',{name:'return'});assert.equal(await pasted,'!echo pasted');assert.equal(ui.lastSubmission.pasted,true);
   const secret=ui.question('',{secret:true});ui.key('/s',{});assert.equal(ui.suggestions().length,0);ui.cancelQuestion();await secret;
  }finally{ui.close();input.destroy();output.destroy();}

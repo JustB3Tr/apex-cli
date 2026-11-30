@@ -9,7 +9,7 @@ export function dashboardRows({messages=[],model,settings={},projection,mcps=[]}
   {text:`Usage · ${count(sum('inputTokens'))} in / ${count(sum('outputTokens'))} out · ${cost===null?'cost unknown':'reported $'+cost.toFixed(4)}`},
   {text:`Context · ${count(context)} / ${count(meta.contextLength)} tokens (last request + reply) · effort ${settings.defaultEffort||'auto'}${last?.effort?.control?.includes('prompt guidance')?' (prompt only)':''}`},
   {text:`Price · ${meta.local?'local, no provider charge assumed':finite(input)&&finite(output)?'$'+input.toFixed(3)+' in / $'+output.toFixed(3)+' out per 1M tokens (estimate)':'unknown · configure /pricing'}`},
-  {text:`Auto-compact · ${projection?.compactAtTokens?'~'+count(projection.compactAtTokens)+' tokens (80% window) or ':''}${projection?.maxMessages||40} history msgs / ${count(projection?.maxBytes||500000)} bytes · rolling trim, originals saved`},
+  {text:`Context window · ${settings.contextPolicy?.mode==='wide'?'wide (opt-in)':'safe'} · ${projection?.includedTurns!=null?projection.includedTurns+'/'+projection.sourceTurns+' turns · '+(projection.omittedTurns||0)+' omitted · ':''}${projection?.maxMessages||40} msgs / ${count(projection?.maxBytes||500000)} bytes · /context horizon`},
   {text:'MCP · click a server or F4 to configure'},
   ...mcps.slice(0,4).map(r=>({id:r.id,text:`  ${r.connected?'● active':r.enabled===false?'○ disabled':'○ inactive'} · ${r.name}`}))
  ];

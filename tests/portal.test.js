@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { createStore } from '../server/store.js';
+import { createPortal } from '../server/portal.js';
+
+test('phone number signup and sign-in work locally with formatting normalized', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-phone-'));
+  const { store } = await createStore(home);
+  const portal = await createPortal({ store, home, port: 0 });
+  try {
+    const signup = await fetch(portal.url + 'auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '+1 (555) 010-2030', password: 'a very long password', mode: 'signup' }) });
+    assert.equal(signup.status, 200);
+    const cookie = signup.headers.get('set-cookie').split(';')[0];
+    const info = await (await fetch(portal.url + 'api/session', { headers: { cookie } })).json();
+    assert.equal(info.user.provider, 'phone');
+    assert.equal(info.user.email, '+15550102030');
+    const login = await fetch(portal.url + 'auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '+15550102030', password: 'a very long password', mode: 'login' }) });
+    assert.equal(login.status, 200);
+    const bad = await fetch(portal.url + 'auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '123', password: 'a very long password', mode: 'signup' }) });
+    assert.equal(bad.status, 400);
+  } finally {
+    await portal.close();
+  }
+});
+
+test('portal gates the app, shares scrubbed chats, and imports/exports the vault', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-'));
+  const projectPath = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-project-'));
+  const vaultPath = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-vault-'));
+  await writeFile(path.join(vaultPath, 'Note.md'), 'hello vault');
+  const { store } = await createStore(home);
+  const project = await store.createProject({ name: 'Portal project', path: projectPath });
+  await store.updateProject(project.id, { vaultPath });
+  const session = await store.createSession({ projectId: project.id, title: 'Portal chat' });
+  await store.appendMessage(session.id, { role: 'user', content: 'hello <script>alert(1)</script>' });
+  await store.appendMessage(session.id, { role: 'assistant', content: 'done', usage: { inputTokens: 3, outputTokens: 1, cost: 0, model: 'ollama:fixture' } });
+  await store.appendMessage(session.id, { role: 'tool', content: '{"secret":"should not share"}' });
+
+  const portal = await createPortal({ store, home, port: 0 });
+  try {
+    const landing = await fetch(portal.url);
+    assert.equal(landing.status, 200);
+    const html = await landing.text();
+    assert.match(html, /github\.com\/JustB3Tr\/apex-cli/);
+    assert.match(html, /Providers built in/);
+
+    const app = await fetch(portal.url + 'app', { redirect: 'manual' });
+    assert.equal(app.status, 302);
+
+    const signup = await fetch(portal.url + 'auth/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'grandma@example.com', password: 'a very long password', mode: 'signup' }) });
+    assert.equal(signup.status, 200);
+    const cookie = signup.headers.get('set-cookie').split(';')[0];
+    const info = await (await fetch(portal.url + 'api/session', { headers: { cookie } })).json();
+    assert.ok(info.csrf);
+
+    const chatsResponse = await fetch(portal.url + 'api/chats', { headers: { cookie } });
+    const chats = await chatsResponse.json();
+    assert.equal(chatsResponse.status, 200, JSON.stringify(chats));
+    assert.ok(chats.chats.some((chat) => chat.id === session.id));
+
+    const blocked = await fetch(portal.url + 'api/chats/' + session.id + '/share', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(blocked.status, 403);
+
+    const share = await fetch(portal.url + 'api/chats/' + session.id + '/share', { method: 'POST', headers: { cookie, 'x-csrf': info.csrf, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(share.status, 200);
+    const { url } = await share.json();
+    const shared = await (await fetch(portal.url.replace(/\/$/, '') + url)).text();
+    assert.match(shared, /&lt;script&gt;/);
+    assert.ok(!shared.includes('<script>alert(1)</script>'));
+    assert.ok(!shared.includes('should not share'), 'tool output must not be shared');
+
+    const files = await (await fetch(portal.url + 'api/vault/files?project=' + project.id, { headers: { cookie } })).json();
+    assert.equal(files.files[0].path, 'Note.md');
+
+    const bundle = { bundle: 'apex-vault-export', version: 1, files: [{ path: 'Imported.md', content: 'imported note' }] };
+    const imported = await fetch(portal.url + 'api/vault/import', { method: 'POST', headers: { cookie, 'x-csrf': info.csrf, 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, bundle }) });
+    assert.equal(imported.status, 200);
+    assert.equal(await readFile(path.join(vaultPath, 'Imported.md'), 'utf8'), 'imported note');
+
+    const escape = await fetch(portal.url + 'api/vault/files?project=' + project.id + '&path=../outside.md', { headers: { cookie } });
+    assert.notEqual(escape.status, 200);
+  } finally {
+    await portal.close();
+  }
+});

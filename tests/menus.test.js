@@ -120,7 +120,7 @@ test('dashboard separates cumulative usage, latest context, estimates and unknow
 
  const rows=dashboardRows({model:'fixture:model',messages:[{usage:{model:'fixture:model',inputTokens:1000,outputTokens:100,cost:.01}}],settings:{modelMetadata:{'fixture:model':{contextLength:128000,inputPrice:1e-6,outputPrice:2e-6}},defaultEffort:'high'},mcps:[{id:'a',name:'Active',connected:true},{id:'b',name:'Inactive',enabled:true}]});
 
- assert.match(rows[0].text,/1,000 in \/ 100 out/);assert.match(rows[1].text,/1,100 \/ 128,000/);assert.match(rows[2].text,/estimate/);assert.match(rows[3].text,/rolling trim/);assert.equal(rows.filter(r=>r.id).length,2);
+ assert.match(rows[0].text,/1,000 in \/ 100 out/);assert.match(rows[1].text,/1,100 \/ 128,000/);assert.match(rows[2].text,/estimate/);assert.match(rows[3].text,/Context window . safe/);assert.match(rows[3].text,/context horizon/);assert.equal(rows.filter(r=>r.id).length,2);
 
  assert.match(dashboardRows({model:'unknown'})[1].text,/unknown \/ unknown/);
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX app</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="app">
+<header class="top">
+  <div class="brand"><span class="logo">APEX</span><span id="who" class="meta"></span></div>
+  <nav class="actions">
+    <a class="btn ghost" href="https://github.com/JustB3Tr/apex-cli" target="_blank" rel="noreferrer">★ GitHub</a>
+    <a class="btn ghost" href="/">Home</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="tabs" role="tablist">
+    <button class="tab" data-tab="chats" aria-selected="true">Chats</button>
+    <button class="tab" data-tab="keys">Providers &amp; keys</button>
+    <button class="tab" data-tab="vault">Vault</button>
+    <button class="tab" data-tab="tui">Remote TUI</button>
+  </nav>
+  <p id="notice" class="error" role="alert"></p>
+
+  <section id="tab-chats" class="panel">
+    <div class="split">
+      <aside class="card list">
+        <h2>Chats</h2>
+        <div id="chats"></div>
+      </aside>
+      <div class="card">
+        <div class="row spread"><h2 id="chat-title">Pick a chat</h2><div class="row"><button class="btn ghost" id="share" hidden>Share</button><a class="btn ghost" id="export" hidden>Export</a></div></div>
+        <p id="chat-meta" class="meta"></p>
+        <div id="messages"></div>
+        <details id="context-box" hidden><summary>Full context used by the last request</summary><pre id="context"></pre></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-keys" class="panel" hidden>
+    <div class="card">
+      <h2>Providers and keys</h2>
+      <p class="meta">Saved keys live in the APEX vault on this computer and are never shown here. Local providers need no key.</p>
+      <div id="providers"></div>
+      <div class="row"><button class="btn" id="discover">Discover models</button><span class="meta">Calls each configured provider's model list; no inference.</span></div>
+      <div id="models" class="models"></div>
+    </div>
+  </section>
+
+  <section id="tab-vault" class="panel" hidden>
+    <div class="card">
+      <div class="row spread"><h2>Vault</h2><div class="row"><a class="btn ghost" id="vault-export" hidden>Export JSON</a><label class="btn ghost">Import JSON<input id="vault-import" type="file" accept="application/json" hidden></label></div></div>
+      <div class="row"><label>Project<select id="vault-project"></select></label></div>
+      <div class="split">
+        <aside class="list" id="vault-files"></aside>
+        <div><h2 id="vault-title" class="meta">Choose a note</h2><pre id="vault-body"></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-tui" class="panel" hidden>
+    <div class="card">
+      <div class="row spread"><h2>Remote TUI</h2><div class="row"><button class="btn" id="tui-open">Open live TUI</button><button class="btn ghost" id="tui-stop" hidden>Stop</button></div></div>
+      <p class="meta">Read-only live view of the real terminal. Input stays in the terminal unless you start the cockpit with control enabled.</p>
+      <iframe id="tui" title="APEX terminal" hidden></iframe>
+    </div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

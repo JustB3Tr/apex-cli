@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX — your coding agent, on your computer</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="landing">
+<header class="top">
+  <div class="brand"><span class="logo">APEX</span><span class="meta">local-first coding agent</span></div>
+  <nav class="actions">
+    <a class="btn ghost" href="{{REPO}}" target="_blank" rel="noreferrer">★ Star on GitHub</a>
+    <a class="btn" href="/app">Open the app</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Watch the agent work. Keep the keys.</h1>
+    <p class="lead">APEX is a terminal coding agent with a live cockpit, guided setup and evidence for every change. Your models, keys and files stay on your machine.</p>
+    <div class="row">
+      <a class="btn" href="#setup">Set it up</a>
+      <a class="btn ghost" href="#signin">Sign in</a>
+      <span class="chip">model: {{MODEL}}</span>
+    </div>
+  </section>
+
+  <section id="setup" class="card">
+    <h2>Set up in four steps</h2>
+    <ol class="steps">
+      <li><strong>Install Node 20+</strong><span class="meta">Then clone the public repo.</span></li>
+      <li><code>git clone {{REPO}}.git &amp;&amp; cd apex-cli &amp;&amp; npm install</code></li>
+      <li><code>node bin/apex.js</code><span class="meta">The first-run guide asks for a vault, model and permissions.</span></li>
+      <li><strong>Open Ctrl+P</strong><span class="meta">Settings, guides and every command in one searchable list.</span></li>
+    </ol>
+    <p class="meta">Prefer the browser? Run <code>apex portal</code> and use this page for chats, keys, vault and the remote TUI.</p>
+  </section>
+
+  <section class="card">
+    <h2>Providers built in <span class="count">{{PROVIDER_COUNT}}</span></h2>
+    <p class="meta">Keys are optional until you pick a hosted model. Local providers need no key.</p>
+    <div class="provider head"><div>Provider</div><div class="pmeta">Access · Protocol</div></div>
+    <div class="providers">{{PROVIDERS}}</div>
+  </section>
+
+  <section class="card">
+    <h2>Known models</h2>
+    <div class="models">{{MODELS}}</div>
+  </section>
+
+  <section id="signin" class="card narrow">
+    <h2>Sign in</h2>
+    <p class="meta">Email or phone + password. Accounts are local to this APEX home; phone accounts do not send SMS. GitHub, Google, Apple and SSO buttons appear when OAuth is configured.</p>
+    <div class="authrow">{{AUTH}}</div>
+    <form id="emailform" class="form">
+      <label>Email or phone<input name="email" type="text" autocomplete="username" inputmode="email" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="12" required></label>
+      <div class="row">
+        <button class="btn" type="submit" data-mode="login">Sign in</button>
+        <button class="btn ghost" type="submit" data-mode="signup">Create account</button>
+      </div>
+    </form>
+    <p id="autherror" class="error" role="alert"></p>
+  </section>
+</main>
+<footer class="foot"><span class="meta">APEX · <a href="{{REPO}}" target="_blank" rel="noreferrer">source, issues and stars</a> · local-first by default</span></footer>
+<script src="/landing.js"></script>
+</body>
+</html>

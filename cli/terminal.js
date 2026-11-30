@@ -209,7 +209,7 @@ export class TerminalUI extends EventEmitter{
   }
   if(a.history&&key.ctrl&&key.name==='g'){this.emit('tabs');return;}
   if(a.history&&key.name==='f4'){this.emit('mcp');return;}
-  if(a.history&&key.ctrl&&key.name==='p'){this.emit('permissions');return;}
+  if(a.history&&key.ctrl&&key.name==='p'){this.emit('palette');return;}
   const suggestions=this.suggestions();
   if(suggestions.length&&['up','down'].includes(key.name)){a.selection=((a.selection||0)+(key.name==='up'?-1:1)+suggestions.length)%suggestions.length;this.render();return;}
   if(suggestions.length&&(key.name==='tab'&&!key.shift||['return','enter'].includes(key.name)&&!suggestions.some(c=>c.command===a.text))){a.text=suggestions[a.selection||0].command;a.cursor=graphemes(a.text).length;a.dismissed=true;this.render();return;}
@@ -252,11 +252,18 @@ export class TerminalUI extends EventEmitter{
  }
  startWorking({started=Date.now(),activity=null,frame=0,channel=this.chatChannel}={}){this.stopWorking();this.started=started;this.activity=activity;this.frame=frame;this.workChannel=channel;if(this.motion!=='off'){this.timer=setInterval(()=>{this.frame++;if(!this.active)this.drawWorking();},this.motion==='full'?140:1000);this.timer.unref();}this.drawWorking();}
  setLiveResponse(text){this.liveText=String(text||'').slice(-1200);this.scheduleProgress();}
+ setLiveThought(text){this.thought=String(text||'').slice(-2000);this.scheduleProgress();}
  scheduleProgress(){if(this.progressTimer||this.stopped)return;this.progressTimer=setTimeout(()=>{this.progressTimer=null;if(this.active?.history)this.render();else if(this.started)this.drawWorking();},60);this.progressTimer.unref();}
  setActivity(label){this.activity=clean(String(label)).slice(0,160);this.scheduleProgress();}
  setMotion(value){if(!['full','reduced','off'].includes(value))throw Error('Choose full, reduced or off');this.motion=process.env.TERM==='dumb'?'off':value;}
  clearWorking(){if(this.workingDrawn){this.output.write('\r\x1b[J');this.workingDrawn=false;}}
- drawWorking(){if(this.active||this.stopped||this.workChannel&&this.workChannel!==this.chatChannel)return;this.clearWorking();const seconds=Math.floor((Date.now()-this.started)/1000),dashboard=this.expandedLayout?(this.dashboard||[]):[];this.output.write(workingLine(this.activity||PHRASES[Math.floor(seconds/12)%PHRASES.length],seconds,this.width,this.frame,this.motion)+(dashboard.length?'\n'+dashboard.map(d=>fit(terminalText(d.text),this.width)).join('\n')+`\x1b[${dashboard.length}A\r`:''));this.workingDrawn=true;}
+ drawWorking(){if(this.active||this.stopped||this.workChannel&&this.workChannel!==this.chatChannel)return;this.clearWorking();const seconds=Math.floor((Date.now()-this.started)/1000),dashboard=this.expandedLayout?(this.dashboard||[]):[],rows=[];
+  if(this.thought)for(const line of wrapCells(terminalText(this.thought.slice(-this.width*3)),this.width).filter(line=>line.trim()).slice(-2))rows.push(fg(PALETTE.dim,fit('✻ '+line,this.width)));
+  if(this.liveText)for(const line of wrapCells(terminalText(this.liveText.slice(-this.width*6)),this.width).filter(line=>line.trim()).slice(-4))rows.push(fit('  '+line,this.width));
+  for(const row of dashboard)rows.push(fit(terminalText(row.text),this.width));
+  this.output.write(workingLine(this.activity||PHRASES[Math.floor(seconds/12)%PHRASES.length],seconds,this.width,this.frame,this.motion));
+  if(rows.length)this.output.write('\r\n'+rows.join('\r\n')+`\x1b[${rows.length}A\r`);
+  this.workingDrawn=true;}
  stopWorking(){this.workEpoch=(this.workEpoch||0)+1;clearInterval(this.timer);this.timer=null;this.started=null;this.clearWorking();}
  async celebrate({title='Complete',detail=''}){
   if(this.stopped)return;if(this.active)throw Error('Cannot animate over an active prompt');this.stopWorking();

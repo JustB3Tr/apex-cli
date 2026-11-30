@@ -24,7 +24,7 @@ export function createMcpManager(home) {
   },
   async setEnabled(id,enabled){if(!enabled){await clients.get(id)?.client.close();clients.delete(id);}await save(rows=>rows.map(c=>c.id===id?{...c,enabled:enabled===true}:c));return {id,enabled:enabled===true};},
   async setAuth(id,values){const c=(await configs()).find(c=>c.id===id);if(!c)throw Error('Unknown MCP server');const names=[...(c.envNames||[]),...(c.authEnv?[c.authEnv]:[])];if(Object.entries(values).some(([k,v])=>!names.includes(k)||typeof v!=='string'||v.length>8192))throw Error('Use declared environment names only');await secrets.set('mcp:'+id,{...(await secrets.get('mcp:'+id)||{}),...values});await clients.get(id)?.client.close();clients.delete(id);await save(rows=>rows.map(row=>row.id===id?{...row,authRevision:randomUUID()}:row));return {id,savedNames:Object.keys(values)};},
-  async remove(id){await clients.get(id)?.client.close();clients.delete(id);await save(rows=>rows.filter(c=>c.id!==id));return {removed:id};},
+  async remove(id){const exists=(await configs()).some(c=>c.id===id);if(!exists)throw Error('Unknown MCP server');await clients.get(id)?.client.close();clients.delete(id);await save(rows=>rows.filter(c=>c.id!==id));return {removed:id};},
   async connect(id){
    if(clients.has(id))return clients.get(id);
    const c=(await configs()).find(c=>c.id===id);if(!c)throw Error('Unknown MCP server');if(c.enabled===false)throw Error('MCP server is disabled');const stored=await secrets.get('mcp:'+id)||{};for(const key of [...(c.envNames||[]),...(c.authEnv?[c.authEnv]:[])]){const value=process.env[key]||stored[key];if(value?.length>=6&&(/KEY|TOKEN|SECRET|PASSWORD/i.test(key)||key===c.authEnv))secretValues.add(value);}

@@ -6,13 +6,21 @@ import {modelMenu,mcpMenu,vaultSetupMenu,spendingMenu} from './menus.js';
 
 const item=(value,label,description='')=>({value,label,description});
 
-class Cancelled extends Error{}
+// A typed /command is never a menu answer: cancel the menu and run it instead.
+const COMMAND_LINE=/^\/[A-Za-z][\w-]*(?:\s|$)/;
+class Cancelled extends Error{constructor(command){super('Cancelled');this.command=command||null;}}
 
 export function guidedCommands(c){
 
- const choose=async(title,items)=>{const value=await c.ui.dialog({title,description:items.length?menuHelp(title,{items}):'Nothing available yet. Esc returns.',items:items.length?items:[item(null,'Back')]});if(value===null)throw new Cancelled();return value;};
+ const knownCommand=value=>{
+  if(typeof value!=='string'||!COMMAND_LINE.test(value.trim()))return false;
+  const name=value.trim().split(/\s+/)[0].toLowerCase(),known=Array.isArray(c.ui?.commands)?c.ui.commands.map(row=>String(row.command||row).toLowerCase()).filter(Boolean):[];
+  return !known.length||known.includes(name);
+ };
 
- const ask=async(title,secret=false)=>{const value=await c.ui.dialog({title,description:menuHelp(title,{secret}),input:true,secret});if(value===null)throw new Cancelled();return value.trim();};
+ const choose=async(title,items)=>{const value=await c.ui.dialog({title,description:items.length?menuHelp(title,{items}):'Nothing available yet. Esc returns.',items:items.length?items:[item(null,'Back')]});if(value===null)throw new Cancelled();if(knownCommand(value)&&!items.some(row=>String(row.value)===value))throw new Cancelled(value.trim());return value;};
+
+ const ask=async(title,secret=false)=>{const value=await c.ui.dialog({title,description:menuHelp(title,{secret}),input:true,secret});if(value===null)throw new Cancelled();if(knownCommand(value))throw new Cancelled(value.trim());return value.trim();};
 
  const provider=async()=>choose('Choose provider',Object.entries(await c.runtime.listProviders()).map(([id,p])=>item(id,p.name||id,id)));
 
@@ -20,7 +28,7 @@ export function guidedCommands(c){
 
  async function run(name,rest){
 
-  if(['/help','/menu'].includes(name)&&!rest){
+  if(['/help','/menu'].includes(name)&&!rest&&!c.ui?.plain){
    const common=['/setup','/model','/permissions','/effort','/new','/resume','/room','/mcp','/vault','/usage'];const commands=(c.ui.commands||[]).filter(x=>!['/help','/menu'].includes(x.command)).sort((a,b)=>(common.includes(a.command)?common.indexOf(a.command):100)-(common.includes(b.command)?common.indexOf(b.command):100));
    const selected=await choose('Find an action',commands.map(x=>({...item(x.command,x.command,commandDescription(x.command,x.description)),search:commandSearch(x.command)})));
    if(!await run(selected,''))await send(selected);return true;
@@ -80,7 +88,7 @@ export function guidedCommands(c){
 
   if(name==='/pricing'){const selected=await modelMenu(c);if(selected)await send('/pricing '+selected.model+' '+await ask('Input USD per million tokens')+' '+await ask('Output USD per million tokens'));return true;}
 
-  if(name==='/budget'){await spendingMenu(c);return true;}
+  if(name==='/budget'&&!rest){await spendingMenu(c);return true;}
 
   const choices={
 
@@ -162,6 +170,6 @@ export function guidedCommands(c){
 
  }
 
- return async(name,rest='')=>{if(!c.ui)return false;try{return await run(name,rest);}catch(error){if(error instanceof Cancelled||error.code==='APEX_MENU_CANCELLED')return true;throw error;}};
+ return async(name,rest='')=>{if(!c.ui)return false;try{return await run(name,rest);}catch(error){if(error instanceof Cancelled){if(error.command)await c.dispatch(error.command);return true;}if(error.code==='APEX_MENU_CANCELLED')return true;throw error;}};
 
 }

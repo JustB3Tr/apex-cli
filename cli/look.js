@@ -2,7 +2,7 @@ import {graphemes,cellWidth} from './text-width.js';
 import {cacheLabel} from '../server/runtime/cache.js';
 /**
  * The look of ANUS CLI 0.1.0 (github.com/anus-dev/anus, docs/assets/anus-screenshot.png):
- * the block logo in a warm gradient, the welcome line, the tips, the rounded
+ * the block logo in a solid APEX accent, the welcome line, the tips, the rounded
  * input box, the "✦ Generating thrust... (esc to cancel, 3s)" line and the
  * footer. Colors are sampled from that screenshot. Pure functions: every line
  * is cut to the terminal width here, because the engine crashes on a line
@@ -11,8 +11,8 @@ import {cacheLabel} from '../server/runtime/cache.js';
 import { readFileSync } from 'node:fs';
 
 export const PALETTE = {
-  gradient: ['#F2A447', '#EE8541', '#EE857E', '#EB5A81', '#EB5BD3', '#EC5AF7'],
-  purple: '#C8A6F1',
+  gradient: ['#46E6A0', '#46E6A0'],
+  purple: '#46E6A0',
   text: null, // the terminal's own text color: readable on dark and light
   gray: '#C6C6C6',
   dim: '#8E8E93',
@@ -21,7 +21,7 @@ export const PALETTE = {
 };
 
 // The same look on a light terminal: darker shades of the same colors.
-const LIGHT = { purple: '#8E44C9', gray: '#6C6C6C', dim: '#767676', cyan: '#1F7FA6', salmon: '#C0463C' };
+const LIGHT = { purple: '#0E8F7E', gray: '#6C6C6C', dim: '#767676', cyan: '#1F7FA6', salmon: '#C0463C' };
 const DARK = { purple: PALETTE.purple, gray: PALETTE.gray, dim: PALETTE.dim, cyan: PALETTE.cyan, salmon: PALETTE.salmon };
 
 /** Switch the palette when the engine picked the light theme. */
@@ -108,7 +108,7 @@ export function fit(line, width) {
 export function headerLines(width,{model='Select a model'}={}) {
  const logoWidth=Math.max(...LOGO.map(line=>[...line].length));
  const logo=width>=logoWidth?LOGO.map(line=>paintGradient(line,logoWidth)):[bold(paintGradient('APEX',4))];
- return [...logo,'',bold(fg(PALETTE.purple,'Welcome to APEX'))+'  '+fg(PALETTE.dim,model),fg(PALETTE.dim,'Ask questions, build projects, or work together.'),fg(PALETTE.dim,'/help commands  |  /model models  |  /room collaboration'),''].map(line=>fit(line,Math.max(1,width)));
+ return [...logo,'',bold(fg(PALETTE.purple,'Welcome to APEX'))+'  '+fg(PALETTE.dim,model),fg(PALETTE.dim,'Ask questions, build projects, or work together.'),fg(PALETTE.dim,'/help commands  |  Ctrl+P palette  |  /room collaboration'),''].map(line=>fit(line,Math.max(1,width)));
 }
 
 /** "✦ Generating thrust... (esc to cancel, 3s)" */
@@ -122,6 +122,14 @@ export function workingLine(phrase, seconds, width, frame=0, motion='reduced') {
  * "✦ " before an answer, like 0.1.0. Only before a plain first paragraph:
  * a heading, list, quote, table or code block keeps its own first line.
  */
+/** The APEX display form: provider/model · effort. */
+export const modelLabel = (model, effort) => {
+  const text = String(model || '').trim();
+  if (!text) return 'select a model';
+  const shown = text.includes(':') ? text.replace(':', '/') : text;
+  return shown + ' · ' + (effort || 'auto');
+};
+
 export function starAnswer(markdown) {
   const text = String(markdown ?? '');
   if (!text.trim() || /^\s*(#|```|~~~|[-*+] |\d+[.)] |>|\|)/.test(text)) return text;

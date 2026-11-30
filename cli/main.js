@@ -17,6 +17,9 @@ import {insightCommands,INSIGHT_HELP} from './insight-commands.js';
 import {integrationLogin} from '../server/integrations.js';
 import {workCommands,WORK_HELP} from './work-commands.js';
 import {popupSetup,modelMenu,effortMenu,mcpMenu} from './menus.js';
+import {paletteItems,paletteTarget,settingChoices} from './palette.js';
+import {runGuide,GUIDES} from './guides.js';
+import {doctorReport,formatDoctor} from './doctor.js';
 import {dashboardRows} from './dashboard.js';
 import {cacheCommands,CACHE_HELP} from './cache-commands.js';
 import {latestCache} from '../server/runtime/cache.js';
@@ -30,7 +33,7 @@ import {featureCommands,FEATURE_HELP} from './features.js';
 
 import {stdin,stdout,stderr} from 'node:process';
 
-import {readFile,mkdir,appendFile} from 'node:fs/promises';
+import {readFile,mkdir,appendFile,stat} from 'node:fs/promises';
 
 import {spawn} from 'node:child_process';
 
@@ -44,7 +47,7 @@ import {createRuntime} from '../server/runtime/index.js';
 
 import {TerminalUI} from './terminal.js';
 
-import {headerLines,starAnswer,fg,PALETTE} from './look.js';
+import {headerLines,starAnswer,fg,PALETTE,modelLabel} from './look.js';
 
 import {credentialVault} from './credentials.js';
 import {terminalText} from './output.js';
@@ -72,6 +75,10 @@ export const HELP=`APEX CLI - terminal-native coding agent
 
   apex -p "request" --model MODEL       Run one turn and exit
 
+  apex cockpit [folder] --port 8799    Watch the real TUI in a browser (read-only)
+  apex cockpit [folder] --control      Allow browser input for this session
+  apex cockpit [folder] --record FILE.ansi   Record the TUI stream for a reel
+  apex portal [--port 8800]            Web app: chats, keys, vault, share, remote TUI
   apex --plain                         Line-oriented terminal, no animations
   apex -p "request" --json              Emit a structured result
 
@@ -88,6 +95,7 @@ OLLAMA_BASE_URL configures local Ollama (default localhost:11434).
 Flags: --home PATH, --approve (explicitly approve tools in one-shot mode),
 
        --bypass-permissions (skip personal tool approval prompts),
+       --permissions ask|auto|read-only|bypass (save as the default),
        --mode build|plan, --version, --help
 
 
@@ -98,7 +106,9 @@ Commands:
  /setup                 Guided vault, provider, permissions and execution setup
  /budget                Optional personal spending limit; 0 = no limit
  /effort [auto|low|medium|high|xhigh|max]   Reasoning effort menu
- /permissions [ask|auto|read-only|bypass]   Show or change permissions (Ctrl+P)
+ /permissions [ask|auto|read-only|bypass]   Show or change permissions
+ /palette               Searchable settings, guides and commands (Ctrl+P)
+ /guide [setup|room|model|plugins|mcp|doctor|vault|team|repo|jobs|attention]   Short walkthroughs
  /commands [ID|send ID]  Inspect saved local shell receipts; explicitly send one
  !command               Run a local command, save output, then offer model help
  /collaborate           One two-person project workflow
@@ -117,7 +127,7 @@ Commands:
 
  /claude [request]      Hand terminal to official Claude Code using its saved login
 
- /model [id]            Show or select model
+ /model [id]            Show model; choosing one also sets reasoning effort
 
  /models [filter]       List provider models; choose a model with tool support
 
@@ -138,9 +148,13 @@ Commands:
  /resume <id|number>    Resume a saved chat
 
  /history               Print this chat
+ /journal [text]        Search saved model rationale; not evidence
+ /context horizon       Context budget used by the last model request
+ /context policy safe|wide   Default context ceiling; wide is opt-in
 
  /menu                  Search commands and open setup menus
  /usage                 Saved token and cost totals
+ /doctor                Local setup checks; never calls a model
 
  /project [folder]      Show or switch project
 
@@ -200,11 +214,11 @@ export function parseArgs(args){
 
  const options={folder:process.cwd(),continue:false,json:false,approve:false};let positional=false;
 
- const values={'--home':'home','--model':'model','--mode':'mode','--prompt':'prompt','-p':'prompt'};
+ const values={'--home':'home','--model':'model','--mode':'mode','--permissions':'permissions','--prompt':'prompt','-p':'prompt'};
 
  for(let i=0;i<args.length;i++){
 
-  const a=args[i];if(values[a]){if(!args[i+1]||args[i+1].startsWith('--'))throw Error(`Missing value for ${a}`);options[values[a]]=args[++i];}
+  const a=args[i];if(values[a]){const next=args[i+1];if(next===undefined||next.startsWith('-'))throw Error(`Missing value for ${a}`);options[values[a]]=args[++i];}
 
   else if(['--continue','--json','--approve','--help','--version','--plain'].includes(a))options[a.slice(2)]=true;
 
@@ -217,7 +231,7 @@ export function parseArgs(args){
 
  }
 
- if(options.mode&&!['plan','build'].includes(options.mode))throw Error('Mode must be plan or build');return options;
+ if(options.mode&&!['plan','build'].includes(options.mode))throw Error('Mode must be plan or build');if(options.permissions&&!PERMISSIONS.includes(options.permissions))throw Error('Permissions must be ask, auto, read-only or bypass');if(options.prompt!==undefined&&!String(options.prompt).trim())throw Error('Prompt cannot be empty');return options;
 
 }
 
@@ -235,17 +249,21 @@ export async function run(args=process.argv.slice(2)){
 
  const output=options.json?stderr:stdout;
 
- const {store}=await createStore(options.home||process.env.APEX_HOME||path.join(os.homedir(),'.apex-cli'));
+ const folderStat=await stat(options.folder).catch(()=>null);if(folderStat&&!folderStat.isDirectory())throw Error('Project path is a file, not a folder: '+options.folder);
+
+ const homeTarget=options.home||process.env.APEX_HOME||path.join(os.homedir(),'.apex-cli');const homeStat=await stat(homeTarget).catch(()=>null);if(homeStat&&!homeStat.isDirectory())throw Error('APEX home must be a folder: '+homeTarget);
+
+ const {store}=await createStore(homeTarget);
 
  let project=await store.createProject({name:path.basename(options.folder)||'Project',path:options.folder});
 
  let settings=await store.readSettings(),model=options.model||settings.defaultModel||'',session;
 
- let permissions=options.bypassPermissions?'bypass':PERMISSIONS.includes(settings.permissions)?settings.permissions:'ask';
+ let permissions=options.bypassPermissions?'bypass':PERMISSIONS.includes(options.permissions)?options.permissions:PERMISSIONS.includes(settings.permissions)?settings.permissions:'ask';
  let shellAbort,lastProjection,nextRecovery;
- let mode=options.mode||(options.bypassPermissions?'build':settings.defaultMode)||'build';if(!['build','plan'].includes(mode))mode='build';if(options.mode==='build'&&permissions==='read-only')permissions='ask';
+ let mode=options.mode||(options.bypassPermissions||options.permissions==='bypass'?'build':options.permissions==='read-only'?'plan':settings.defaultMode)||'build';if(!['build','plan'].includes(mode))mode='build';if(options.mode==='build'&&permissions==='read-only')permissions='ask';
 
- if(options.mode)await store.writeSettings({defaultMode:mode});
+ if(options.mode||options.permissions)await store.writeSettings({defaultMode:mode,...(options.permissions?{permissions}:{})});
 
  const vault=credentialVault(store.home);
 
@@ -295,15 +313,17 @@ export async function run(args=process.argv.slice(2)){
    }).catch(e=>print(e.message));
 
   }else if(event.type==='activity'){rl?.setActivity(event.label);}
+  else if(event.type==='reasoning'&&event.partial&&!options.json){if(event.sessionId===session.id)rl?.setLiveThought(event.text);}
+  else if(event.type==='tool'&&!options.json){const edited=['patch_file','write_file'].includes(event.tool),summary=event.tool==='run_shell'?'Ran command · '+(event.command||'shell')+' · exit '+(event.exitCode??(event.ok?'ok':'failed')):edited?(event.ok?'Edited ':'Edit failed · ')+(event.path||'file'):null;if(summary)personalOutput(event.sessionId,summary);}
   else if(event.type==='delta'&&event.partial){if(event.sessionId===session.id&&(!groupControl||groupControl.tab==='personal')){const id=event.sessionId+':'+(event.agentId||'main'),text=(livePreviews.get(id)||'')+event.text;livePreviews.set(id,text.slice(-1200));rl?.setLiveResponse(text);rl?.setActivity('Receiving response · '+(event.streamedChars||0)+' characters');}}
   else if(event.type==='verification'&&!options.json&&personalTurns.has(event.sessionId)&&(event.checks||event.edits)){personalOutput(event.sessionId,event.checks?'Checks: '+event.statement+' · /handoff':event.edits+' edits · Checks not run · /handoff');}
-  else if(event.type==='delta'&&!options.json&&(!groupControl||groupControl.tab==='personal')&&event.sessionId===session.id){livePreviews.delete(event.sessionId+':'+(event.agentId||'main'));rl?.setLiveResponse('');rendered('\n'+(rl?starAnswer(terminalText((event.agentId?'agent '+event.agentId.slice(0,8)+': ':'')+event.text)):`APEX > ${event.text}`));lastPrinted.set(event.sessionId,event.text);}
+  else if(event.type==='delta'&&!options.json&&(!groupControl||groupControl.tab==='personal')&&event.sessionId===session.id){livePreviews.delete(event.sessionId+':'+(event.agentId||'main'));rl?.setLiveResponse('');rl?.setLiveThought('');rendered('\n'+(rl?starAnswer(terminalText((event.agentId?'agent '+event.agentId.slice(0,8)+': ':'')+event.text)):`APEX > ${event.text}`));lastPrinted.set(event.sessionId,event.text);}
 
   else if(event.type==='agent')print(`[${event.agent.name}] ${event.agent.status} · ${event.agent.scope?.join(', ')}`);
 
   else if(event.type==='attention')print('Waiting for human review · '+(event.questionId||event.id||'')+' · /attention');
   else if(event.type==='steering')print('Steering '+event.status+' · '+event.id);
-  else if(event.type==='error'){rl?.setLiveResponse('');const message=`APEX stopped: ${event.message}`;lastPrinted.set(event.sessionId,message);personalOutput(event.sessionId,message);}
+  else if(event.type==='error'){rl?.setLiveResponse('');rl?.setLiveThought('');const message=`APEX stopped: ${event.message}`;lastPrinted.set(event.sessionId,message);personalOutput(event.sessionId,message);}
 
   else if(event.type==='context'&&!options.json){lastProjection=event;if(event.omittedTurns||event.missingResults||event.invalidExchanges||event.orphanResults)print(`Context: ${event.includedTurns}/${event.sourceTurns} saved turns included; ${event.missingResults} tool outcomes unknown. Original history preserved. /context inspect`);refreshDashboard().catch(()=>{});}
   else if(event.type==='usage'&&!options.json){refreshDashboard().catch(()=>{});if(rl&&!event.agentId&&event.sessionId===session.id&&event.model===model)rl.footer.cache=event.cache;}
@@ -350,6 +370,7 @@ export async function run(args=process.argv.slice(2)){
   await store.writeSettings({permissions:value,defaultMode:mode});
  }
  rl?.on('permissions',()=>{if(!busy&&rl.active?.history){const current=mode==='plan'?'read-only':permissions;setPermissions(['ask','auto','read-only'][(['ask','auto','read-only'].indexOf(current)+1)%3]).catch(e=>print(e.message));}});
+ rl?.on('palette',()=>{if(busy||menuBusy||!rl.active?.history)return;menuBusy=true;openPalette().catch(e=>print(e.message)).finally(()=>{menuBusy=false;});});
  const menuContext={ui:rl,store,runtime,vault,project:()=>project,session:()=>session,mode:()=>mode,print,command:line=>command(line),select:value=>{model=value.model;mode=value.mode;if(rl)rl.mode=mode;},setPermissions};
  const setup=()=>popupSetup(menuContext);
  async function refreshDashboard(){
@@ -359,7 +380,7 @@ export async function run(args=process.argv.slice(2)){
   const messages=(await store.getSession(session.id)).messages;
   const projection=(await store.records('events',{projectId:project.id,type:'context_projection'})).filter(e=>e.data.sessionId===session.id&&!e.data.agentId).at(-1)?.data;
   const groupDashboard=groupControl?.dashboard();if(groupDashboard){rl.dashboard=groupDashboard;rl.footer.model='shared chat · owner-local model pool';rl.footer.cache=null;rl.footer.cacheVisible=false;if(rl.active?.history)rl.render();return;}
-  const savedUsage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage),totalTokens=savedUsage.length&&savedUsage.every(u=>u.inputTokens!=null&&u.outputTokens!=null)?savedUsage.reduce((n,u)=>n+u.inputTokens+u.outputTokens,0):null;rl.footer.model=model||'select /model';rl.footer.cache=latestCache(messages,model);rl.footer.cacheVisible=dashboardSettings.cacheTimer!==false;
+  const savedUsage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage),totalTokens=savedUsage.length&&savedUsage.every(u=>u.inputTokens!=null&&u.outputTokens!=null)?savedUsage.reduce((n,u)=>n+u.inputTokens+u.outputTokens,0):null;rl.footer.model=model?modelLabel(model,dashboardSettings.defaultEffort):'select /model';rl.footer.cache=latestCache(messages,model);rl.footer.cacheVisible=dashboardSettings.cacheTimer!==false;
   rl.dashboard=dashboardRows({messages,model,settings:dashboardSettings,projection:projection||lastProjection,mcps:(await runtime.listMcp()).filter(m=>!m.projectId||m.projectId===project.id)});
   if(rl.active?.history)rl.render();
  }
@@ -431,7 +452,15 @@ export async function run(args=process.argv.slice(2)){
   if(await experimentControl.command(name,rest))return;
   if(await contractControl.command(name,rest))return;
   if(await groupControl.command(name,rest))return;
-  if(name==='/help')return print(HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP);
+  if(name==='/doctor'){const report=await doctorReport({store,home:store.home,projectPath:project.path});return print(formatDoctor(report));}
+  if(name==='/guide'){
+   if(!rl)return print('Guides need an interactive terminal. Open Ctrl+P in the TUI and choose a Guide.');
+   const choice=await rl.dialog({title:'Guides',description:'Short walkthroughs for the big features. Nothing starts until you choose.',items:GUIDES.map(g=>({value:g.id,label:g.label,description:g.description}))});
+   if(choice===null)return;
+   return runGuide(choice,{ui:rl,store,project:()=>project,session:()=>session,print,command:line=>command(line)});
+  }
+  if(name==='/palette'){if(!rl)return print('The palette needs an interactive terminal. Use /help for the command list.');return openPalette();}
+  if(name==='/help'||name==='/menu')return print(HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP);
   if(name==='/collaborate-guide')return print(COLLABORATE_GUIDE);
   if(await vaultCommand.command(name,rest))return;
   if(await continuityCommand.command(name,rest))return;
@@ -439,12 +468,14 @@ export async function run(args=process.argv.slice(2)){
   if(await insightCommand.command(name,rest))return;
   if(await workCommand.command(name,rest))return;
   if(name==='/effort'){await effortMenu(menuContext,rest);return;}
-  if(name==='/model'&&!rest&&rl){let selected;try{selected=await rl.withOverlay(()=>modelMenu(menuContext,{configure:true}));}catch(error){if(error.code==='APEX_MENU_CANCELLED')return;throw error;}if(selected){model=selected.model;await store.writeSettings({defaultModel:model});print('Model: '+model);}return;}
+  if(name==='/model'&&!rest&&rl)return selectModelAndEffort();
   if(name==='/mcp'&&!rest&&rl)return mcpMenu(menuContext);
   if(name==='/setup'){if(!rl)throw Error('Setup needs an interactive terminal');return setup();}
   if(name==='/permissions'){
    if(rest){await setPermissions(rest);}
-   return print('Permissions: '+(mode==='plan'?'read-only':permissions)+(permissions==='bypass'?'. Approval prompts bypassed for personal model actions, including shell execution. Runtime bounds still apply.':'. Auto allows bounded project source/text writes and exact location/time commands; other execution, external calls and protected files ask. Shells are not sandboxed.'));
+   const label=mode==='plan'?'read-only':permissions;
+   const detail=mode==='plan'?'. Model actions are read-only; switch with /build to make changes.'+(permissions==='bypass'?' Bypass applies only in Build mode.':''):permissions==='bypass'?'. Approval prompts bypassed for personal model actions, including shell execution. Runtime bounds still apply.':'. Auto allows bounded project source/text writes and exact location/time commands; other execution, external calls and protected files ask. Shells are not sandboxed.';
+   return print('Permissions: '+label+detail+(rest?' Saved as the default.':''));
   }
   if(name==='/commands'){
    const rows=await store.records('events',{projectId:project.id,type:'shell_command'});
@@ -457,6 +488,10 @@ export async function run(args=process.argv.slice(2)){
 
   if(await cacheCommand(name,rest))return;
   if(await freeCommand(name,rest))return;
+  if(name==='/budget'){
+   const value=Number(rest);if(!rest||!Number.isFinite(value)||value<0||value>1000)throw Error('Usage: /budget USD_PER_TURN (0 means no limit)');
+   await store.writeSettings({maxTurnUSD:value});return print('Budget: '+(value?'$'+value+' per turn':'no limit'));
+  }
   if(name==='/motion'){if(rest){if(!['full','reduced','off'].includes(rest))throw Error('Choose full, reduced or off');await store.writeSettings({motion:rest});rl?.setMotion(rest);}return print('Motion: '+((await store.readSettings()).motion||rl?.motion||'off'));}
   if(name==='/login'&&(!rest||/^apex(?:\s|$)/.test(rest)))return accountControl.command('/account','login '+rest.replace(/^apex\s*/,''));
   if(name==='/logout'&&rest==='apex')return accountControl.command('/account','logout');
@@ -521,9 +556,9 @@ export async function run(args=process.argv.slice(2)){
 
    if(rest==='codex-api'){const key=process.env.OPENAI_API_KEY||await vault.get('openai');if(!key)throw Error('Save an OpenAI key with /login openai first');return native('codex',{apiLogin:true,apiKey:key});}
 
-   const keys=providerKeyMap(await runtime.listProviders());
+   const providers=await runtime.listProviders(),keys=providerKeyMap(providers);
 
-   if(!Object.hasOwn(keys,rest))throw Error('Choose /login codex, /login claude, or /login PROVIDER from /providers. Paste a key only at the hidden prompt.');
+   if(!Object.hasOwn(keys,rest)){const entry=Object.hasOwn(providers,rest)?providers[rest]:null;if(entry?.local)throw Error(`${rest} is a local provider and needs no API key. Try /models ${rest} or /model ${rest}:MODEL.`);throw Error('Choose /login codex, /login claude, or /login PROVIDER from /providers. Paste a key only at the hidden prompt.');}
 
    if(!rl)throw Error('Saving a credential needs an interactive terminal');
 
@@ -558,9 +593,11 @@ export async function run(args=process.argv.slice(2)){
 
   if(name==='/history'){return print((await store.getSession(session.id)).messages.map(m=>`${m.role}${m.agentId?' ['+m.agentId.slice(0,8)+']':''}: ${m.content}`).join('\n\n'));}
 
+  if(name==='/journal'){const rows=(await store.getSession(session.id)).messages.map((m,index)=>({m,index})).filter(x=>typeof x.m.reasoning_content==='string'&&x.m.reasoning_content.trim()),q=rest.toLowerCase(),hits=(q?rows.filter(x=>x.m.reasoning_content.toLowerCase().includes(q)):rows).slice(-10);return print(hits.length?'Model rationale at the time of each turn. Not verified evidence.\n\n'+hits.map(x=>`#${x.index+1} · ${x.m.usage?.model||'model'} · ${x.m.createdAt||''}\n${x.m.reasoning_content.slice(0,600)}`).join('\n\n'):(q?'No recorded rationale matches '+JSON.stringify(rest)+'.':'No model rationale recorded for this chat yet. Providers that expose reasoning appear here.'));}
+
   if(name==='/usage'){const messages=(await store.getSession(session.id)).messages;return print(usageSummary(messages));}
 
-  if(name==='/project'){if(rest){project=await store.createProject({name:path.basename(path.resolve(rest)),path:path.resolve(rest)});session=await store.createSession({projectId:project.id,title:'New chat'});showSession(session);}return print('Project: '+project.path);}
+  if(name==='/project'){if(rest){const folder=path.resolve(rest),info=await stat(folder).catch(()=>null);if(!info)throw Error('Project folder does not exist: '+folder);if(!info.isDirectory())throw Error('Project path is a file, not a folder: '+folder);project=await store.createProject({name:path.basename(folder),path:folder});session=await store.createSession({projectId:project.id,title:'New chat'});showSession(session);}return print('Project: '+project.path);}
 
   if(name==='/memory'){if(rest.startsWith('add '))await store.addMemory({projectId:project.id,text:rest.slice(4)});else if(rest.startsWith('delete '))await store.deleteMemory(rest.slice(7));return print((await store.listMemory(project.id)).map(m=>`${m.id}  ${m.text}`).join('\n')||'No saved notes.');}
 
@@ -586,7 +623,7 @@ export async function run(args=process.argv.slice(2)){
 
   }
 
-  if(name==='/shell'){print('Type exit to return to APEX. Shell is not sandboxed.');rl.pause();try{await new Promise((resolve,reject)=>{const child=spawn(process.platform==='win32'?(process.env.COMSPEC||'cmd.exe'):(process.env.SHELL||'/bin/sh'),[],{cwd:project.path,stdio:'inherit'});child.once('exit',resolve);child.once('error',reject)});}finally{rl.resume();}return;}
+  if(name==='/shell'){if(!rl||rl.plain||!process.stdin.isTTY)throw Error('A foreground shell needs a live terminal. Use !command for one command, or /terminal new for a background shell.');print('Type exit to return to APEX. Shell is not sandboxed.');rl.pause();try{await new Promise((resolve,reject)=>{const child=spawn(process.platform==='win32'?(process.env.COMSPEC||'cmd.exe'):(process.env.SHELL||'/bin/sh'),[],{cwd:project.path,stdio:'inherit'});child.once('exit',resolve);child.once('error',reject)});}finally{rl.resume();}return;}
 
   throw Error('Unknown command. Use /help.');
 
@@ -594,13 +631,52 @@ export async function run(args=process.argv.slice(2)){
 
  function stopShell(child){if(process.platform==='win32'&&child.pid)spawn('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});else child.kill();}
 
+ async function applyPaletteSetting(id){
+  if(id==='model')return selectModelAndEffort();
+  if(id==='execution')return command('/isolation');
+  const spec=settingChoices(id);if(!spec)return;
+  const choice=await rl.dialog({title:spec.title,items:spec.items});
+  if(choice===null)return;
+  if(id==='budget'){const value=choice==='custom'?Number(await rl.dialog({title:'USD per turn',input:true})):0;if(choice==='custom'&&(!Number.isFinite(value)||value<=0||value>1000))throw Error('Enter 0.01 through 1000 USD');await store.writeSettings({maxTurnUSD:value});return print('Budget: '+(value?'$'+value+' per turn':'no limit'));}
+  if(id==='permissions')return setPermissions(choice);
+  if(id==='effort'){await store.writeSettings({defaultEffort:choice});return print('Effort: '+choice);}
+  if(id==='context'){await store.writeSettings({contextPolicy:choice==='wide'?{mode:'wide',maxMessages:2000}:{mode:'safe'}});return print('Context policy: '+choice);}
+  if(id==='motion'){await store.writeSettings({motion:choice});rl?.setMotion(choice);return print('Motion: '+choice);}
+  if(id==='cache'){await store.writeSettings({cacheTimer:choice==='on'});if(rl){rl.footer.cacheVisible=choice==='on';rl.refreshFooter();}return print('Cache timer: '+choice);}
+ }
+
+ async function selectModelAndEffort(){
+  let selected;
+  try{selected=await rl.withOverlay(()=>modelMenu(menuContext,{configure:true}));}catch(error){if(error.code==='APEX_MENU_CANCELLED')return;throw error;}
+  if(!selected)return;
+  model=selected.model;await store.writeSettings({defaultModel:model});
+  const current=(await store.readSettings()).defaultEffort||'auto';
+  const effort=await rl.dialog({title:'Reasoning effort',description:'How hard should '+model+' think? The choice is saved for future turns.',items:[{value:null,label:'Keep current ('+current+')'},...['auto','low','medium','high','xhigh','max'].map(value=>({value,label:value,description:value===current?'current':''}))]});
+  if(effort)await store.writeSettings({defaultEffort:effort});
+  print('Model: '+modelLabel(model,effort||current));
+ }
+
+ async function openPalette(){
+  if(!rl||busy)return;
+  const settings=await store.readSettings();
+  let selection;
+  try{selection=await rl.withOverlay(()=>rl.dialog({title:'Command palette',description:'Type to search settings and commands. Enter runs the highlighted item.',items:paletteItems({commands:rl.commands||[],recent:settings.paletteRecent||[]})}));}catch(error){if(error.code==='APEX_MENU_CANCELLED')return;throw error;}
+  if(selection===null)return;
+  const recent=[selection,...(settings.paletteRecent||[]).filter(value=>value!==selection)].slice(0,6);
+  await store.writeSettings({paletteRecent:recent});
+  const target=paletteTarget(selection);
+  if(target?.kind==='command')return command(target.command);
+  if(target?.kind==='setting')return applyPaletteSetting(target.id);
+  if(target?.kind==='guide')return runGuide(target.id,{ui:rl,store,project:()=>project,session:()=>session,print,command:line=>command(line)});
+ }
+
  try{
 
   if(options.prompt!==undefined){await chat(options.prompt);return;}
 
   if(!rl)throw Error('Interactive --json requires -p "request".');
 
-  await accountControl.start();rendered(headerLines(rl.width,{model:model||'Select a model',cwd:project.path}).join('\n'));
+  await accountControl.start();rendered(headerLines(rl.width,{model:model?modelLabel(model,settings.defaultEffort):'Select a model',cwd:project.path}).join('\n'));
 
   if((await store.readSettings()).onboardingVersion<2||!(await store.readSettings()).onboardingVersion){
    try{await setup();}catch(error){if(closing)return;print('Setup incomplete: '+error.message+'. Saved choices are retained. /setup retries the guide.');}
