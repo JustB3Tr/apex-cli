@@ -71,6 +71,9 @@ test('portal gates the app, shares scrubbed chats, and imports/exports the vault
     assert.match(shared, /&lt;script&gt;/);
     assert.ok(!shared.includes('<script>alert(1)</script>'));
     assert.ok(!shared.includes('should not share'), 'tool output must not be shared');
+    const revoke = await fetch(portal.url + 'api/shares/' + url.split('/').pop(), { method: 'DELETE', headers: { cookie, 'x-csrf': info.csrf, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(revoke.status, 200);
+    assert.equal((await fetch(portal.url.replace(/\/$/, '') + url)).status, 404);
 
     const files = await (await fetch(portal.url + 'api/vault/files?project=' + project.id, { headers: { cookie } })).json();
     assert.equal(files.files[0].path, 'Note.md');
@@ -82,6 +85,53 @@ test('portal gates the app, shares scrubbed chats, and imports/exports the vault
 
     const escape = await fetch(portal.url + 'api/vault/files?project=' + project.id + '&path=../outside.md', { headers: { cookie } });
     assert.notEqual(escape.status, 200);
+  } finally {
+    await portal.close();
+  }
+});
+
+test('portal gates extra signups, issues invites, logs out and streams a composer turn', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-gate-'));
+  const { store } = await createStore(home);
+  const runtimeFactory = ({ emit }) => ({
+    chat: async () => { emit({ type: 'delta', partial: true, text: 'hello' }); return { content: 'hello', usage: { inputTokens: 1, outputTokens: 1, cost: null } }; },
+    approve: async () => ({}), cancel: async () => ({}), close: () => {},
+  });
+  const portal = await createPortal({ store, home, port: 0, runtimeFactory });
+  try {
+    const first = await fetch(portal.url + 'auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@example.com', password: 'a very long password', mode: 'signup' }) });
+    assert.equal(first.status, 200);
+    const ownerCookie = first.headers.get('set-cookie').split(';')[0];
+    const owner = await (await fetch(portal.url + 'api/session', { headers: { cookie: ownerCookie } })).json();
+    assert.equal(owner.user.owner, true);
+
+    const blocked = await fetch(portal.url + 'auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'friend@example.com', password: 'a very long password', mode: 'signup' }) });
+    assert.equal(blocked.status, 403);
+
+    const invited = await fetch(portal.url + 'api/invites', { method: 'POST', headers: { cookie: ownerCookie, 'x-csrf': owner.csrf, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(invited.status, 200);
+    const { code } = await invited.json();
+    const second = await fetch(portal.url + 'auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'friend@example.com', password: 'a very long password', mode: 'signup', invite: code }) });
+    assert.equal(second.status, 200);
+    const friendCookie = second.headers.get('set-cookie').split(';')[0];
+    const friend = await (await fetch(portal.url + 'api/session', { headers: { cookie: friendCookie } })).json();
+    assert.equal(friend.user.owner, false);
+
+    const logout = await fetch(portal.url + 'auth/logout', { method: 'POST', headers: { cookie: ownerCookie, 'x-csrf': owner.csrf, 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(logout.status, 200);
+    assert.equal((await fetch(portal.url + 'api/session', { headers: { cookie: ownerCookie } })).status, 401);
+
+    const project = await store.createProject({ name: 'Composer', path: await mkdtemp(path.join(os.tmpdir(), 'apex-portal-compose-')) });
+    const session = await store.createSession({ projectId: project.id, title: 'Composer chat' });
+    await store.writeSettings({ defaultModel: 'ollama:fixture' });
+    const sent = await fetch(portal.url + 'api/chats/' + session.id + '/message', { method: 'POST', headers: { cookie: friendCookie, 'x-csrf': friend.csrf, 'content-type': 'application/json' }, body: JSON.stringify({ message: 'hello' }) });
+    assert.equal(sent.status, 202);
+    const { turnId } = await sent.json();
+    const stream = await fetch(portal.url + 'api/turns/' + turnId, { headers: { cookie: friendCookie } });
+    const text = await stream.text();
+    assert.match(text, /"type":"delta"/);
+    assert.match(text, /hello/);
+    assert.match(text, /"type":"done"/);
   } finally {
     await portal.close();
   }

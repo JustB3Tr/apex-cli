@@ -10,6 +10,8 @@
 <header class="top">
   <div class="brand"><span class="logo">APEX</span><span id="who" class="meta"></span></div>
   <nav class="actions">
+    <button class="btn ghost" id="invite" hidden>Invite</button>
+    <button class="btn ghost" id="logout">Sign out</button>
     <a class="btn ghost" href="https://github.com/JustB3Tr/apex-cli" target="_blank" rel="noreferrer">★ GitHub</a>
     <a class="btn ghost" href="/">Home</a>
   </nav>
@@ -23,18 +25,31 @@
   </nav>
   <p id="notice" class="error" role="alert"></p>
 
-  <section id="tab-chats" class="panel">
-    <div class="split">
-      <aside class="card list">
-        <h2>Chats</h2>
-        <div id="chats"></div>
-      </aside>
-      <div class="card">
-        <div class="row spread"><h2 id="chat-title">Pick a chat</h2><div class="row"><button class="btn ghost" id="share" hidden>Share</button><a class="btn ghost" id="export" hidden>Export</a></div></div>
-        <p id="chat-meta" class="meta"></p>
-        <div id="messages"></div>
-        <details id="context-box" hidden><summary>Full context used by the last request</summary><pre id="context"></pre></details>
+  <section id="tab-chats" class="panel chat-shell">
+    <aside class="sidebar">
+      <div class="sidebar-head">Chats</div>
+      <div id="chats" class="chat-list"></div>
+    </aside>
+    <div class="conversation">
+      <header class="conversation-head">
+        <div><h2 id="chat-title">Pick a chat</h2><p id="chat-meta" class="meta"></p></div>
+        <div class="row"><button class="btn ghost" id="share" hidden>Share</button><a class="btn ghost" id="export" hidden>Export</a></div>
+      </header>
+      <div id="thread" class="thread">
+        <div id="messages" class="messages"></div>
+        <div id="live" class="live" hidden>
+          <div class="live-head"><span class="pulse"></span><span>Working</span></div>
+          <div id="steps" class="steps"></div>
+          <div id="stream" class="stream"></div>
+        </div>
+        <div id="approval"></div>
       </div>
+      <form id="composer" class="composer" hidden>
+        <textarea id="prompt" rows="1" maxlength="20000" placeholder="Message APEX…"></textarea>
+        <div class="composer-row"><span id="composer-model" class="chip"></span><span class="spacer"></span><button class="btn ghost small" type="button" id="stop" hidden>Stop</button><button class="btn small" type="submit" id="send">Send</button></div>
+      </form>
+      <details id="context-box" class="thread-extra" hidden><summary>Context summary for the last request</summary><pre id="context"></pre></details>
+      <details id="shares-box" class="thread-extra" hidden><summary>Share links</summary><div id="shares"></div></details>
     </div>
   </section>
 
@@ -43,7 +58,8 @@
       <h2>Providers and keys</h2>
       <p class="meta">Saved keys live in the APEX vault on this computer and are never shown here. Local providers need no key.</p>
       <div id="providers"></div>
-      <div class="row"><button class="btn" id="discover">Discover models</button><span class="meta">Calls each configured provider's model list; no inference.</span></div>
+      <div class="row"><button class="btn" id="discover">Discover models</button><button class="btn ghost" id="check">Check endpoints</button><span class="meta">Calls each configured provider's model list; no inference.</span></div>
+      <div id="checks" class="models"></div>
       <div id="models" class="models"></div>
     </div>
   </section>
@@ -62,7 +78,7 @@
   <section id="tab-tui" class="panel" hidden>
     <div class="card">
       <div class="row spread"><h2>Remote TUI</h2><div class="row"><button class="btn" id="tui-open">Open live TUI</button><button class="btn ghost" id="tui-stop" hidden>Stop</button></div></div>
-      <p class="meta">Read-only live view of the real terminal. Input stays in the terminal unless you start the cockpit with control enabled.</p>
+      <p class="meta">Read-only live view of the real terminal. It starts a new terminal session, not the selected chat. Input stays in the terminal unless you start the cockpit with control enabled.</p>
       <iframe id="tui" title="APEX terminal" hidden></iframe>
     </div>
   </section>

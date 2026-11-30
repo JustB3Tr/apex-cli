@@ -31,6 +31,9 @@ test('cockpit streams the TUI behind a token and refuses input unless --control'
     assert.equal((await fetch(new URL('/input?token=' + url.searchParams.get('token'), url), { method: 'POST', body: 'x' })).status, 403);
     const page = await (await fetch(url)).text();
     assert.match(page, /APEX cockpit/);
+    assert.match(page, /\/xterm\.js/);
+    assert.ok(!page.includes('cdn.jsdelivr.net'));
+    assert.equal((await fetch(url.origin + '/xterm.js')).status, 200);
     const stream = await fetch(new URL('/stream?token=' + url.searchParams.get('token'), url));
     assert.match(stream.headers.get('content-type'), /text\/event-stream/);
     await stream.body?.cancel();

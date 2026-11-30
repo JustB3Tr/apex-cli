@@ -46,6 +46,7 @@ async function startLocalHub(context) {
     const info = await waitForHub(child);
     if (!info) { child.kill(); continue; }
     child.stdout.destroy(); child.stderr.destroy(); child.unref();
+    await context.store.writeSettings({ localHub: { pid: child.pid, endpoint: info.endpoint, home } });
     const token = (await readFile(info.file, 'utf8')).trim();
     const secrets = roomSecrets(context.store.home);
     await secrets.set('hub-owner:' + digest(info.endpoint), { token });
@@ -96,7 +97,7 @@ async function roomGuide(c) {
   await c.command('/room invite');
   await ui.dialog({
     title: 'What your friend does',
-    description: 'Send the invitation privately. Your friend installs APEX, runs /room join, pastes it with F7, then /group to chat. Each person still uses their own model and key.' + (where === 'local' ? ' The rehearsal hub stays running on this computer at ' + endpoint + '; stop its apex hub process when finished.' : ''),
+    description: 'Send the invitation privately. Your friend installs APEX, runs /room join, pastes it with F7, then /group to chat. Each person still uses their own model and key.' + (where === 'local' ? ' The rehearsal hub stays running on this computer at ' + endpoint + '; stop it with /room hub stop.' : ''),
     items: [item(true, 'Done')],
   });
 }

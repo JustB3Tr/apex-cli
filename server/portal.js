@@ -35,7 +35,22 @@ async function body(req, limit = 1_000_000) {
   try { return JSON.parse(text); } catch { throw Object.assign(Error('Expected JSON body'), { status: 400 }); }
 }
 
-function portalDb(home) { return document(path.join(home, 'portal.json'), { version: 1, users: [], sessions: [], shares: [] }); }
+function portalDb(home) { return document(path.join(home, 'portal.json'), { version: 1, users: [], sessions: [], shares: [], invites: [] }); }
+
+const signupMode = () => (['open', 'invite', 'first-user'].includes(process.env.APEX_WEB_SIGNUPS) ? process.env.APEX_WEB_SIGNUPS : 'first-user');
+
+async function consumeInvite(db, code) {
+  if (typeof code !== 'string' || code.length < 10 || code.length > 200) return false;
+  const hash = digest(code);
+  return db.mutate((state) => {
+    state.invites ||= [];
+    const invite = state.invites.find((item) => item.hash === hash && !item.used && item.expiresAt > now());
+    if (!invite) return false;
+    invite.used = true;
+    invite.usedAt = new Date().toISOString();
+    return true;
+  });
+}
 
 function modelText(model, effort) {
   if (!model) return 'no model selected';
@@ -94,7 +109,7 @@ async function findOrCreateUser(db, { provider, subject, email, name }) {
   return db.mutate((state) => {
     let user = state.users.find((u) => u.provider === provider && u.subject === subject);
     if (!user) {
-      user = { id: randomUUID(), provider, subject, email: normalizeEmail(email) || subject, name: clean(name || email || subject, 120), createdAt: new Date().toISOString() };
+      user = { id: randomUUID(), provider, subject, email: normalizeEmail(email) || subject, name: clean(name || email || subject, 120), owner: state.users.length === 0, createdAt: new Date().toISOString() };
       state.users.push(user);
     }
     return user;
@@ -109,7 +124,7 @@ async function providerRows(store, home) {
   return Object.entries(catalog).map(([id, entry]) => {
     const key = keys.find((k) => k.provider === id);
     return {
-      id, name: entry.name || id, local: Boolean(entry.local), protocol: entry.protocol || 'openai-compatible',
+      id, name: entry.name || id, local: Boolean(entry.local), protocol: entry.protocol || 'openai-compatible', keyEnv: entry.keyEnv || null,
       configured: Boolean(entry.local || key?.saved || key?.environment || !entry.keyEnv),
       source: key?.environment ? 'environment' : key?.saved ? 'saved' : entry.local ? 'local' : 'missing',
       models: known.filter((m) => m.startsWith(id + ':')),
@@ -149,12 +164,20 @@ function safeVaultPath(root, relative) {
   return full;
 }
 
-export async function createPortal({ store, home = store.home, host = '127.0.0.1', port = 0 } = {}) {
+export async function createPortal({ store, home = store.home, host = '127.0.0.1', port = 0, runtimeFactory = createRuntime } = {}) {
   if (!['127.0.0.1', 'localhost', '::1'].includes(host)) throw Error('Portal binds loopback only; put it behind TLS for remote access');
   const db = portalDb(home), oauth = oauthConfig(), vault = credentialVault(home);
   const settings = await store.readSettings();
   vault.configureProviders(providerKeyMap(providerCatalog(settings.providers)));
   const states = new Map(), attempts = new Map(), tui = { child: null, url: null };
+  const turns = new Map();
+  const broadcast = (turn, event) => {
+    turn.events.push(event);
+    if (turn.events.length > 2000) turn.events.shift();
+    const payload = `data: ${JSON.stringify(event)}\n\n`;
+    for (const response of turn.live) response.write(payload);
+    if (event.type === 'done' || event.type === 'failed') { for (const response of turn.live) response.end(); turn.live.clear(); }
+  };
   const baseAsset = (name) => path.join(WEB, name);
 
   const securityHeaders = { 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src http://127.0.0.1:* http://localhost:*; connect-src 'self'" };
@@ -170,15 +193,15 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache', ...securityHeaders }); res.end(await readFile(baseAsset(name))); return;
       }
       if (method === 'GET' && url.pathname === '/') {
-        const rows = await providerRows(store, home);
-        const known = [...new Set([...Object.keys(settings.modelPrices || {}), ...Object.keys(settings.modelMetadata || {})])].slice(0, 12);
+        const rows = await providerRows(store, home), liveSettings = await store.readSettings();
+        const known = [...new Set([...Object.keys(liveSettings.modelPrices || {}), ...Object.keys(liveSettings.modelMetadata || {})])].slice(0, 12);
         const html = (await readFile(baseAsset('landing.html'), 'utf8'))
           .replace('{{PROVIDERS}}', providerCards(rows))
           .replace('{{PROVIDER_COUNT}}', String(rows.length))
-          .replace('{{MODELS}}', known.length ? known.map((m) => `<code>${escapeHtml(modelText(m, settings.defaultEffort))}</code>`).join(' ') : '<span class="meta">Connect a provider to discover models.</span>')
+          .replace('{{MODELS}}', known.length ? known.map((m) => `<code>${escapeHtml(modelText(m, liveSettings.defaultEffort))}</code>`).join(' ') : '<span class="meta">Connect a provider to discover models.</span>')
           .replace('{{AUTH}}', authButtons(oauth))
           .replaceAll('{{REPO}}', REPO)
-          .replace('{{MODEL}}', escapeHtml(modelText(settings.defaultModel, settings.defaultEffort)));
+          .replace('{{MODEL}}', escapeHtml(modelText(liveSettings.defaultModel, liveSettings.defaultEffort)));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...securityHeaders }); res.end(html); return;
       }
       if (method === 'GET' && url.pathname === '/app') {
@@ -186,11 +209,17 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         if (!auth) { res.writeHead(302, { location: '/?signin=1' }); res.end(); return; }
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...securityHeaders }); res.end(await readFile(baseAsset('app.html'))); return;
       }
+      if (method === 'POST' && url.pathname === '/auth/logout') {
+        const token = cookies(req)[COOKIE];
+        if (token) await db.mutate((state) => { state.sessions = state.sessions.filter((s) => s.hash !== sha(token)); });
+        res.setHeader('set-cookie', `${COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+        return json(res, 200, { ok: true });
+      }
       if (method === 'POST' && (url.pathname === '/auth/email' || url.pathname === '/auth/login')) {
         const ip = req.socket.remoteAddress || 'local', seen = (attempts.get(ip) || []).filter((t) => now() - t < 60000);
         if (seen.length >= 20) return fail(res, 429, 'Too many attempts; wait a minute');
         attempts.set(ip, [...seen, now()]);
-        const { email, phone, password, mode } = await body(req);
+        const { email, phone, password, mode, invite } = await body(req);
         let identity;
         try { identity = localIdentity(email || phone); } catch (error) { return fail(res, 400, error.message); }
         if (typeof password !== 'string' || password.length < 12 || password.length > 256) return fail(res, 400, 'Use a password of 12-256 characters');
@@ -198,16 +227,20 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const user = (await db.read()).users.find((u) => u.provider === identity.provider && u.subject === identity.subject);
         if (mode === 'signup') {
           if (user) return fail(res, 409, 'An account already exists; sign in instead');
+          const state = await db.read(), first = state.users.length === 0, gate = signupMode();
+          if (!first && gate !== 'open') {
+            if (!await consumeInvite(db, invite)) return fail(res, 403, 'This portal is invite-only. Ask the owner for an invite code.');
+          }
           const credential = await credentialVerifier(proof);
           const created = await findOrCreateUser(db, { provider: identity.provider, subject: identity.subject, email: identity.display, name: identity.display });
           await db.mutate((state) => { state.users.find((u) => u.id === created.id).credential = credential; });
           const session = await newSession(db, created.id);
-          res.setHeader('set-cookie', `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`);
-          return json(res, 200, { ok: true });
+          res.setHeader('set-cookie', `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`);
+          return json(res, 200, { ok: true, owner: Boolean(created.owner) });
         }
         if (!user || !await verifyCredential(proof, user.credential)) return fail(res, 401, 'Email, phone or password is incorrect');
         const session = await newSession(db, user.id);
-        res.setHeader('set-cookie', `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`);
+        res.setHeader('set-cookie', `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`);
         return json(res, 200, { ok: true });
       }
       if (method === 'GET' && url.pathname === '/auth/github') {
@@ -227,7 +260,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const profile = await (await fetch('https://api.github.com/user', { headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/vnd.github+json', 'user-agent': 'apex-portal' } })).json();
         const user = await findOrCreateUser(db, { provider: 'github', subject: String(profile.id), email: profile.email || `${profile.login}@users.noreply.github.com`, name: profile.name || profile.login });
         const session = await newSession(db, user.id);
-        res.writeHead(302, { location: '/app', 'set-cookie': `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` }); res.end(); return;
+        res.writeHead(302, { location: '/app', 'set-cookie': `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400` }); res.end(); return;
       }
       if (method === 'GET' && url.pathname.startsWith('/auth/oidc/')) {
         const id = url.pathname.split('/').pop(), provider = oauth.oidc.find((p) => p.id === id);
@@ -249,10 +282,10 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const info = await (await fetch(known.discovery.userinfo_endpoint, { headers: { authorization: 'Bearer ' + tok.access_token } })).json();
         const user = await findOrCreateUser(db, { provider: 'oidc:' + provider.id, subject: String(info.sub || info.email || 'unknown'), email: info.email || '', name: info.name || info.email || 'SSO user' });
         const session = await newSession(db, user.id);
-        res.writeHead(302, { location: '/app', 'set-cookie': `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` }); res.end(); return;
+        res.writeHead(302, { location: '/app', 'set-cookie': `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400` }); res.end(); return;
       }
       if (method === 'GET' && url.pathname.startsWith('/share/')) {
-        const token = url.pathname.slice(7), share = (await db.read()).shares.find((s) => s.token === token);
+        const token = url.pathname.slice(7), share = (await db.read()).shares.find((s) => s.token === token && !s.revokedAt && (!s.expiresAt || s.expiresAt > now()));
         if (!share) { res.writeHead(404); res.end('Share not found'); return; }
         const messages = share.messages.map((m) => `<article><div class="role">${escapeHtml(m.role)}</div><div class="content">${escapeHtml(m.content)}</div></article>`).join('');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...securityHeaders });
@@ -265,13 +298,39 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       if (!auth) return fail(res, 401, 'Sign in to continue');
       if (method !== 'GET' && req.headers['x-csrf'] !== auth.session.csrf) return fail(res, 403, 'Refresh the page and try again');
 
-      if (method === 'GET' && url.pathname === '/api/session') return json(res, 200, { user: { email: auth.user.email, name: auth.user.name, provider: auth.user.provider }, csrf: auth.session.csrf });
+      if (method === 'GET' && url.pathname === '/api/session') { const live = await store.readSettings(); return json(res, 200, { user: { email: auth.user.email, name: auth.user.name, provider: auth.user.provider, owner: Boolean(auth.user.owner) }, csrf: auth.session.csrf, model: live.defaultModel || null, effort: live.defaultEffort || 'auto', mode: live.defaultMode || 'build' }); }
+      if (method === 'POST' && url.pathname === '/api/invites') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can create invites');
+        const code = randomBytes(18).toString('base64url'), days = Math.min(30, Math.max(1, Number(process.env.APEX_WEB_INVITE_DAYS) || 7));
+        const expiresAt = now() + days * DAY;
+        await db.mutate((state) => { state.invites ||= []; state.invites = state.invites.filter((item) => item.expiresAt > now()); state.invites.push({ hash: digest(code), expiresAt, used: false, createdAt: new Date().toISOString() }); });
+        return json(res, 200, { code, expiresAt: new Date(expiresAt).toISOString() });
+      }
       if (method === 'GET' && url.pathname === '/api/providers') return json(res, 200, { providers: await providerRows(store, home) });
+      if (method === 'POST' && url.pathname === '/api/providers/check') {
+        const settings = await store.readSettings(), catalog = providerCatalog(settings.providers, settings.providerEndpoints), results = [];
+        for (const [id, entry] of Object.entries(catalog)) {
+          if (entry.protocol && entry.protocol !== 'openai-compatible') { results.push({ id, status: 'skipped', detail: 'non-OpenAI protocol' }); continue; }
+          const key = entry.keyEnv ? (process.env[entry.keyEnv] || await vault.get(id)) : null;
+          if (entry.keyEnv && !key) { results.push({ id, status: 'missing key' }); continue; }
+          const base = String(settings.providerEndpoints?.[id] || entry.baseURL || '').replace(/\/$/, '');
+          if (!base) { results.push({ id, status: 'no endpoint' }); continue; }
+          try {
+            const response = await fetch(base + '/models', { headers: key ? { authorization: 'Bearer ' + key } : {}, signal: AbortSignal.timeout(4000) });
+            results.push({ id, status: response.ok ? 'ok' : 'http ' + response.status });
+          } catch { results.push({ id, status: 'unreachable' }); }
+        }
+        return json(res, 200, { results });
+      }
       if (method === 'GET' && url.pathname === '/api/chats') {
-        const projects = await store.listProjects();
+        const projects = await store.listProjects(), includeEmpty = url.searchParams.get('empty') === '1';
         const chats = [];
         for (const project of projects) {
-          for (const session of await store.listSessions(project.id)) chats.push({ projectId: project.id, project: project.name, id: session.id, title: session.title, updatedAt: session.updatedAt, messages: session.messageCount ?? session.messages?.length ?? 0 });
+          for (const session of await store.listSessions(project.id)) {
+            const count = session.messageCount ?? session.messages?.length ?? 0;
+            if (!includeEmpty && count === 0) continue;
+            chats.push({ projectId: project.id, project: project.name, id: session.id, title: session.title, updatedAt: session.updatedAt, messages: count });
+          }
         }
         chats.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
         return json(res, 200, { chats });
@@ -282,6 +341,60 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const projection = projections.filter((e) => e.data?.sessionId === id && !e.data.agentId).at(-1)?.data || null;
         return json(res, 200, { title: session.title, project: project.name, projection, messages: session.messages.map((m) => ({ role: m.role, content: clean(m.content, 60_000), createdAt: m.createdAt, usage: m.usage || null, error: Boolean(m.error) })) });
       }
+      if (method === 'POST' && /^\/api\/chats\/[^/]+\/message$/.test(url.pathname)) {
+        const id = url.pathname.split('/')[3], session = await store.getSession(id), settings = await store.readSettings();
+        const { message } = await body(req);
+        if (typeof message !== 'string' || !message.trim() || message.length > 20_000) return fail(res, 400, 'Enter a message of 1-20000 characters');
+        if (!settings.defaultModel) return fail(res, 400, 'Choose a model in the terminal first');
+        const turnId = randomUUID(), controller = new AbortController();
+        const turn = { id: turnId, sessionId: id, controller, events: [], live: new Set(), done: false, runtime: null, startedAt: now() };
+        turns.set(turnId, turn);
+        const emit = (event) => broadcast(turn, event);
+        try {
+          const runtime = runtimeFactory({ store, getCredential: (provider) => vault.get(provider), bypassPermissions: () => false, emit });
+          turn.runtime = runtime;
+          runtime.chat({
+            projectId: session.projectId, sessionId: id, message: message.trim(), model: settings.defaultModel,
+            mode: settings.defaultMode === 'plan' ? 'plan' : 'build', effort: settings.defaultEffort,
+            contextPolicy: 'private', signal: controller.signal, turnLimit: Math.min(12, Number(settings.maxToolTurns) || 12),
+          }).then((result) => {
+            turn.done = true; turn.endedAt = now();
+            broadcast(turn, { type: 'done', content: result.content || '', usage: result.usage || null, completion: result.completion || null, error: result.error || null });
+          }).catch((error) => {
+            turn.done = true; turn.endedAt = now();
+            broadcast(turn, { type: 'failed', error: error.message || 'Turn failed' });
+          }).finally(() => { runtime.close?.(); setTimeout(() => turns.delete(turnId), 600000).unref(); });
+        } catch (error) {
+          turns.delete(turnId);
+          return fail(res, 400, error.message);
+        }
+        return json(res, 202, { turnId });
+      }
+      if (method === 'GET' && /^\/api\/turns\/[^/]+$/.test(url.pathname)) {
+        const turn = turns.get(url.pathname.split('/')[3]);
+        if (!turn) return fail(res, 404, 'Turn not found');
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+        for (const event of turn.events) res.write(`data: ${JSON.stringify(event)}\n\n`);
+        if (turn.done) { res.end(); return; }
+        turn.live.add(res);
+        const ping = setInterval(() => res.write(': ping\n\n'), 15000);
+        req.on('close', () => { clearInterval(ping); turn.live.delete(res); });
+        return;
+      }
+      if (method === 'POST' && /^\/api\/turns\/[^/]+\/approve$/.test(url.pathname)) {
+        const turn = turns.get(url.pathname.split('/')[3]);
+        if (!turn?.runtime) return fail(res, 404, 'Turn not found');
+        const { approvalId, approved } = await body(req);
+        await turn.runtime.approve({ id: String(approvalId || ''), approved: approved === true });
+        return json(res, 200, { ok: true });
+      }
+      if (method === 'POST' && /^\/api\/turns\/[^/]+\/cancel$/.test(url.pathname)) {
+        const turn = turns.get(url.pathname.split('/')[3]);
+        if (!turn) return fail(res, 404, 'Turn not found');
+        turn.controller.abort();
+        await turn.runtime?.cancel?.({ sessionId: turn.sessionId }).catch(() => {});
+        return json(res, 200, { cancelled: true });
+      }
       if (method === 'GET' && url.pathname.startsWith('/api/chats/') && url.pathname.endsWith('/export')) {
         const id = url.pathname.split('/')[3], session = await store.getSession(id);
         const exported = { type: 'apex-chat-export', version: 1, title: session.title, exportedAt: new Date().toISOString(), messages: session.messages.map(portableMessage) };
@@ -289,16 +402,22 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       }
       if (method === 'POST' && url.pathname.startsWith('/api/chats/') && url.pathname.endsWith('/share')) {
         const id = url.pathname.split('/')[3], session = await store.getSession(id);
+        const existing = (await db.read()).shares.filter((s) => s.userId === auth.user.id && !s.revokedAt && s.expiresAt > now());
+        if (existing.length >= 100) return fail(res, 429, 'Too many active share links; revoke one first');
         const messages = session.messages.filter((m) => ['user', 'assistant'].includes(m.role) && m.content).slice(-80).map((m) => ({ role: m.role, content: clean(m.content, 8000) }));
         if (!messages.length) return fail(res, 400, 'This chat has no shareable messages');
         if (messages.reduce((n, m) => n + m.content.length, 0) > 500_000) return fail(res, 400, 'Chat is too large to share');
-        const token = randomBytes(18).toString('base64url');
-        await db.mutate((state) => { state.shares.push({ token, sessionId: id, title: clean(session.title, 120), createdAt: new Date().toISOString(), messages }); });
-        return json(res, 200, { url: '/share/' + token });
+        const token = randomBytes(18).toString('base64url'), days = Math.min(30, Math.max(1, Number(process.env.APEX_WEB_SHARE_DAYS) || 7)), expiresAt = now() + days * DAY;
+        await db.mutate((state) => { state.shares.push({ token, userId: auth.user.id, sessionId: id, title: clean(session.title, 120), createdAt: new Date().toISOString(), expiresAt, messages }); });
+        return json(res, 200, { url: '/share/' + token, expiresAt: new Date(expiresAt).toISOString() });
+      }
+      if (method === 'GET' && url.pathname === '/api/shares') {
+        const shares = (await db.read()).shares.filter((s) => s.userId === auth.user.id && !s.revokedAt && s.expiresAt > now()).map((s) => ({ token: s.token, title: s.title, sessionId: s.sessionId, createdAt: s.createdAt, expiresAt: new Date(s.expiresAt).toISOString() }));
+        return json(res, 200, { shares });
       }
       if (method === 'DELETE' && url.pathname.startsWith('/api/shares/')) {
         const token = url.pathname.split('/')[3];
-        await db.mutate((state) => { state.shares = state.shares.filter((s) => s.token !== token); });
+        await db.mutate((state) => { const share = state.shares.find((s) => s.token === token && s.userId === auth.user.id); if (share) share.revokedAt = new Date().toISOString(); });
         return json(res, 200, { revoked: true });
       }
       if (method === 'POST' && url.pathname === '/api/keys') {
@@ -317,8 +436,17 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       }
       if (method === 'POST' && url.pathname === '/api/models') {
         const runtime = createRuntime({ store, getCredential: (id) => vault.get(id), bypassPermissions: () => true, emit: () => {} });
-        try { const models = await runtime.listModels(); return json(res, 200, { models: models.map((m) => ({ id: m.id, context: m.contextLength || null, price: m.inputPrice ?? null })) }); }
-        finally { await runtime.close?.(); }
+        let timer;
+        try {
+          const models = await Promise.race([
+            runtime.listModels(),
+            new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(Error('Provider discovery timed out after 15s'), { status: 504 })), 15000); }),
+          ]);
+          return json(res, 200, { models: models.map((m) => ({ id: m.id, context: m.contextLength || null, price: m.inputPrice ?? null })) });
+        } finally {
+          clearTimeout(timer);
+          await runtime.close?.();
+        }
       }
       if (method === 'GET' && url.pathname === '/api/vault') {
         const projects = (await store.listProjects()).filter((p) => p.vaultPath);
@@ -392,7 +520,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
   return {
     server,
     url: `http://127.0.0.1:${actual}/`,
-    close: async () => { tui.child?.kill(); await new Promise((resolve) => server.close(resolve)); },
+    close: async () => { for (const turn of turns.values()) turn.controller.abort(); tui.child?.kill(); await new Promise((resolve) => server.close(resolve)); },
   };
 }
 

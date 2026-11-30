@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const notice = (text, bad = true) => { $('notice').textContent = text || ''; $('notice').className = bad ? 'error' : 'ok'; };
-let csrf = '', currentChat = null, lastChats = [];
+let csrf = '', currentChat = null, lastChats = [], sessionInfo = null, turnSource = null, running = false;
 
 async function api(path, options = {}) {
   const headers = { ...(options.body ? { 'content-type': 'application/json' } : {}) };
@@ -11,9 +11,19 @@ async function api(path, options = {}) {
   if (!response.ok) throw Error(data.error || 'HTTP ' + response.status);
   return data;
 }
-
-const esc = (value) => String(value ?? '');
 const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
+const modelText = (model, effort) => model ? String(model).replace(':', '/') + ' · ' + (effort || 'auto') : 'no model';
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderMarkdown(text) {
+  let source = escapeHtml(text);
+  const blocks = [];
+  source = source.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => { const i = blocks.push('<pre><code>' + code + '</code></pre>') - 1; return '\u0000' + i + '\u0000'; });
+  source = source.replace(/^### (.*)$/gm, '<h3>$1</h3>').replace(/^## (.*)$/gm, '<h2>$1</h2>').replace(/^# (.*)$/gm, '<h1>$1</h1>');
+  source = source.replace(/^[-*] (.*)$/gm, '<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+  source = source.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  source = source.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+  return source.split(/\n{2,}/).map((block) => /^\s*<(h\d|ul|pre|blockquote)/.test(block) || /^\u0000\d+\u0000$/.test(block.trim()) ? block : '<p>' + block.replace(/\n/g, '<br>') + '</p>').join('').replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
+}
 
 const tabs = [...document.querySelectorAll('.tab')];
 tabs.forEach((tab) => tab.addEventListener('click', () => {
@@ -29,8 +39,10 @@ async function loadChats() {
   if (!chats.length) { root.append(el('p', 'meta', 'No saved chats yet. Open the terminal and send a message.')); return; }
   for (const chat of chats) {
     const button = el('button', 'chat');
+    button.dataset.id = chat.id;
     button.append(el('strong', '', chat.title || 'Untitled'), el('span', 'meta', `${chat.project} · ${chat.messages} messages`));
     button.onclick = () => openChat(chat.id).catch((e) => notice(e.message));
+    if (currentChat?.id === chat.id) button.classList.add('active');
     root.append(button);
   }
 }
@@ -42,27 +54,132 @@ async function openChat(id) {
   $('chat-meta').textContent = chat.project + ' · ' + chat.messages.length + ' messages';
   $('share').hidden = false; $('export').hidden = false;
   $('export').href = '/api/chats/' + encodeURIComponent(id) + '/export';
+  $('composer').hidden = false;
+  $('composer-model').textContent = modelText(sessionInfo?.model, sessionInfo?.effort);
+  $('live').hidden = true; $('steps').replaceChildren(); $('stream').textContent = '';
+  $('approval').replaceChildren();
+  document.querySelectorAll('.chat').forEach((button) => button.classList.toggle('active', button.dataset.id === id));
   $('context-box').hidden = !chat.projection;
   $('context').textContent = chat.projection ? JSON.stringify(chat.projection, null, 2) : '';
   const root = $('messages'); root.replaceChildren();
   for (const message of chat.messages) {
     if (!['user', 'assistant'].includes(message.role)) continue;
     const article = el('article', 'message ' + message.role);
-    article.append(el('div', 'role', message.role === 'user' ? 'You' : 'APEX'));
-    article.append(el('div', 'content', message.content));
-    if (message.usage) article.append(el('div', 'meta', `${message.usage.inputTokens ?? '?'} in / ${message.usage.outputTokens ?? '?'} out`));
+    article.append(el('div', 'role', message.role === 'user' ? 'You' : '✦ APEX'));
+    if (message.role === 'assistant') { const content = el('div', 'content'); content.innerHTML = renderMarkdown(message.content); article.append(content); }
+    else article.append(el('div', 'content', message.content));
+    if (message.usage) article.append(el('div', 'meta usage', `${message.usage.inputTokens ?? '?'} in / ${message.usage.outputTokens ?? '?'} out`));
     root.append(article);
   }
+  $('thread').scrollTop = $('thread').scrollHeight;
+  loadShares().catch(() => {});
 }
+
+const appendStream = (text) => { $('live').hidden = false; $('stream').append(document.createTextNode(text)); $('thread').scrollTop = $('thread').scrollHeight; };
+const appendStep = (text, ok = true) => { $('live').hidden = false; $('steps').append(el('div', 'step ' + (ok ? 'ok' : 'fail'), text)); $('thread').scrollTop = $('thread').scrollHeight; };
+
+$('composer').addEventListener('submit', (event) => { event.preventDefault(); sendMessage().catch((e) => { notice(e.message); finishTurn(); }); });
+$('prompt').addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); $('composer').requestSubmit(); } });
+
+async function sendMessage() {
+  if (running || !currentChat) return;
+  const message = $('prompt').value.trim();
+  if (!message) return;
+  running = true; $('send').disabled = true; $('stop').hidden = false;
+  $('steps').replaceChildren(); $('stream').textContent = ''; $('live').hidden = false; $('approval').replaceChildren(); notice('', false);
+  $('prompt').value = '';
+  const pending = el('article', 'message user'); pending.append(el('div', 'content', message)); $('messages').append(pending);
+  $('thread').scrollTop = $('thread').scrollHeight;
+  try {
+    const { turnId } = await api('/api/chats/' + encodeURIComponent(currentChat.id) + '/message', { method: 'POST', body: JSON.stringify({ message }) });
+    const source = new EventSource('/api/turns/' + turnId);
+    turnSource = source;
+    source.onmessage = (event) => {
+      let data; try { data = JSON.parse(event.data); } catch { return; }
+      handleTurn(data, turnId, source);
+    };
+    source.onerror = () => { if (!running) source.close(); };
+  } catch (error) { notice(error.message); finishTurn(); }
+}
+
+function handleTurn(event, turnId, source) {
+  if (event.type === 'delta' && event.partial) { appendStream(event.text); return; }
+  if (event.type === 'tool') {
+    const line = event.tool === 'run_shell' ? `Ran command · ${event.command || 'shell'} · exit ${event.exitCode ?? (event.ok ? 'ok' : 'failed')}`
+      : ['patch_file', 'write_file'].includes(event.tool) ? `${event.ok ? 'Edited' : 'Edit failed ·'} ${event.path || 'file'}` : null;
+    if (line) appendStep(line, Boolean(event.ok));
+    return;
+  }
+  if (event.type === 'approval') return renderApproval(event, turnId);
+  if (event.type === 'verification' && (event.checks || event.edits)) return appendStep(event.checks ? 'Checks: ' + event.statement : event.edits + ' edits · checks not run');
+  if (event.type === 'error') return appendStep('APEX stopped: ' + event.message, false);
+  if (event.type === 'done') {
+    source.close(); finishTurn();
+    setTimeout(() => { openChat(currentChat.id).catch(() => {}); loadChats().catch(() => {}); }, 150);
+    return;
+  }
+  if (event.type === 'failed') { appendStep('APEX stopped: ' + event.error, false); source.close(); finishTurn(); }
+}
+
+function renderApproval(event, turnId) {
+  const card = el('div', 'approval');
+  card.append(el('strong', '', 'Allow ' + event.tool + '?'), el('pre', '', JSON.stringify(event.args, null, 2)));
+  const row = el('div', 'row');
+  const allow = el('button', 'btn small', 'Allow'), deny = el('button', 'btn ghost small', 'Deny');
+  const answer = async (approved) => {
+    allow.disabled = deny.disabled = true;
+    try { await api('/api/turns/' + turnId + '/approve', { method: 'POST', body: JSON.stringify({ approvalId: event.id, approved }) }); card.remove(); }
+    catch (error) { notice(error.message); }
+  };
+  allow.onclick = () => answer(true); deny.onclick = () => answer(false);
+  row.append(allow, deny); card.append(row); $('approval').append(card);
+}
+
+function finishTurn() {
+  running = false; $('send').disabled = false; $('stop').hidden = true;
+  turnSource?.close(); turnSource = null;
+}
+
+$('stop').addEventListener('click', async () => {
+  if (!turnSource) return;
+  try { const id = turnSource.url.split('/').pop(); await api('/api/turns/' + id + '/cancel', { method: 'POST', body: '{}' }); } catch {}
+  finishTurn();
+});
 
 $('share').addEventListener('click', async () => {
   if (!currentChat) return;
   try {
-    const { url } = await api('/api/chats/' + encodeURIComponent(currentChat.id) + '/share', { method: 'POST', body: '{}' });
+    const { url, expiresAt } = await api('/api/chats/' + encodeURIComponent(currentChat.id) + '/share', { method: 'POST', body: '{}' });
     const full = location.origin + url;
     await navigator.clipboard?.writeText(full).catch(() => {});
-    $('chat-meta').textContent = 'Shared link copied: ' + full;
-    notice('Share link created. Anyone with the link can read this chat.', false);
+    $('chat-meta').textContent = `Shared link copied · expires ${new Date(expiresAt).toLocaleString()}`;
+    notice('Share link created. Anyone with the link can read this chat until it expires.', false);
+    await loadShares();
+  } catch (e) { notice(e.message); }
+});
+
+async function loadShares() {
+  if (!currentChat) return;
+  const { shares } = await api('/api/shares');
+  const mine = shares.filter((s) => s.sessionId === currentChat.id);
+  $('shares-box').hidden = !mine.length;
+  const root = $('shares'); root.replaceChildren();
+  for (const share of mine) {
+    const row = el('div', 'share-row');
+    const link = location.origin + '/share/' + share.token;
+    row.append(el('span', 'meta', `expires ${new Date(share.expiresAt).toLocaleString()}`));
+    const copy = el('button', 'btn ghost small', 'Copy'); copy.onclick = () => navigator.clipboard?.writeText(link).catch(() => {});
+    const revoke = el('button', 'btn ghost small', 'Revoke'); revoke.onclick = async () => { try { await api('/api/shares/' + share.token, { method: 'DELETE', body: '{}' }); notice('Share revoked.', false); await loadShares(); } catch (e) { notice(e.message); } };
+    row.append(copy, revoke); root.append(row);
+  }
+}
+
+$('logout').addEventListener('click', async () => { try { await api('/auth/logout', { method: 'POST', body: '{}' }); } catch {} location.href = '/'; });
+$('invite').addEventListener('click', async () => {
+  try {
+    const { code, expiresAt } = await api('/api/invites', { method: 'POST', body: '{}' });
+    await navigator.clipboard?.writeText(code).catch(() => {});
+    notice(`Invite copied · expires ${new Date(expiresAt).toLocaleDateString()} · ${code}`, false);
   } catch (e) { notice(e.message); }
 });
 
@@ -74,17 +191,30 @@ async function loadProviders() {
     const left = el('div', 'grow');
     left.append(el('strong', '', provider.name), el('span', 'meta', `${provider.local ? 'local' : provider.configured ? 'key ' + provider.source : 'key needed'} · ${provider.protocol}`));
     row.append(left);
-    if (!provider.local) {
+    if (!provider.local && provider.keyEnv) {
       const input = el('input'); input.type = 'password'; input.placeholder = provider.configured ? 'Replace key' : 'Paste key'; input.autocomplete = 'off';
       const save = el('button', 'btn small', 'Save');
       save.onclick = async () => { try { await api('/api/keys', { method: 'POST', body: JSON.stringify({ provider: provider.id, key: input.value }) }); notice('Key saved for ' + provider.name + '.', false); input.value = ''; await loadProviders(); } catch (e) { notice(e.message); } };
       const remove = el('button', 'btn ghost small', 'Remove');
       remove.onclick = async () => { try { await api('/api/keys', { method: 'DELETE', body: JSON.stringify({ provider: provider.id }) }); notice('Saved key removed for ' + provider.name + '.', false); await loadProviders(); } catch (e) { notice(e.message); } };
       row.append(input, save, remove);
+    } else if (!provider.keyEnv && !provider.local) {
+      left.append(el('span', 'meta', 'no API key supported here'));
     }
     root.append(row);
   }
 }
+
+$('check').addEventListener('click', async () => {
+  $('check').disabled = true; notice('Checking configured provider endpoints…', false);
+  try {
+    const { results } = await api('/api/providers/check', { method: 'POST', body: '{}' });
+    const root = $('checks'); root.replaceChildren();
+    for (const result of results) root.append(el('code', '', `${result.id}: ${result.status}${result.detail ? ' (' + result.detail + ')' : ''}`));
+    notice(results.filter((r) => r.status === 'ok').length + ' of ' + results.length + ' endpoints answered.', false);
+  } catch (e) { notice(e.message); }
+  finally { $('check').disabled = false; }
+});
 
 $('discover').addEventListener('click', async () => {
   $('discover').disabled = true; notice('Asking configured providers for their model lists…', false);
@@ -145,7 +275,7 @@ $('tui-open').addEventListener('click', async () => {
     if (!projectId) throw Error('Create a chat first so the TUI has a project.');
     const { url } = await api('/api/tui/open', { method: 'POST', body: JSON.stringify({ projectId }) });
     $('tui').src = url; $('tui').hidden = false; $('tui-stop').hidden = false;
-    notice('Live TUI opened read-only.', false);
+    notice('Live TUI opened read-only. It starts a new terminal session.', false);
   } catch (e) { notice(e.message); }
 });
 $('tui-stop').addEventListener('click', async () => {
@@ -155,9 +285,10 @@ $('tui-stop').addEventListener('click', async () => {
 
 (async () => {
   try {
-    const session = await api('/api/session');
-    csrf = session.csrf;
-    $('who').textContent = session.user.email + ' · ' + session.user.provider;
+    sessionInfo = await api('/api/session');
+    csrf = sessionInfo.csrf;
+    $('who').textContent = sessionInfo.user.email + ' · ' + sessionInfo.user.provider;
+    $('invite').hidden = !sessionInfo.user.owner;
     await Promise.all([loadChats(), loadProviders()]);
   } catch (e) { notice(e.message); }
 })();

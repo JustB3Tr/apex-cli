@@ -6,7 +6,7 @@
 
 A terminal-native coding workspace built around **collaboration**, **saved context** and an **Obsidian-compatible vault**. Bring your own API provider or local model, work in personal and shared chats, and keep decisions connected to the code and evidence behind them.
 
-**Early release 0.17.1** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
+**Early release 0.20.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
 
 [Get started](#get-started) · [Why APEX](#why-apex) · [Collaboration](#collaborate-with-people-and-their-agents) · [Commands](#command-reference) · [Development](#development-and-verification)
 
@@ -15,6 +15,10 @@ A terminal-native coding workspace built around **collaboration**, **saved conte
 </div>
 
 > Screenshots are real captures from isolated terminal walkthroughs using local fixture responses. They demonstrate the interface and workflow, not a benchmark or a claim about model quality. The vault image was captured in 0.16; the other views are from 0.17.
+
+## Web portal
+
+Run `apex portal --port 8800` for a local companion: sign in with email or phone, send messages with streaming and browser approvals, manage provider keys, read the vault, share chats and watch the live terminal. It binds loopback and uses the same APEX home. See [PORTAL.md](PORTAL.md).
 
 ## Why APEX
 

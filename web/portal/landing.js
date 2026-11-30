@@ -6,7 +6,7 @@ form.addEventListener('submit', async (event) => {
   const data = new FormData(form);
   error.textContent = '';
   try {
-    const response = await fetch('/auth/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: data.get('email'), password: data.get('password'), mode }) });
+    const response = await fetch('/auth/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: data.get('email'), password: data.get('password'), invite: data.get('invite') || undefined, mode }) });
     const result = await response.json();
     if (!response.ok) throw Error(result.error || 'Sign-in failed');
     location.href = '/app';

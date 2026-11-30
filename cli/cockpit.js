@@ -3,7 +3,7 @@ import http from 'node:http';
 import { PassThrough } from 'node:stream';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -13,7 +13,7 @@ const arg = (args, name) => {
 };
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>APEX cockpit</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+<link rel="stylesheet" href="/xterm.css">
 <style>
 html,body{margin:0;height:100%;background:#07070b;color:#aaa;font:12px ui-monospace,Consolas,monospace}
 #term{height:100%;padding:8px;box-sizing:border-box}
@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;background:#07070b;color:#aaa;font:12px ui-monosp
 body.input #badge::after{content:' · control'}
 </style></head><body>
 <div id="badge">APEX cockpit</div><div id="term"></div>
-<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="/xterm.js"></script>
 <script>
 const token=new URLSearchParams(location.search).get('token')||'';
 const control=new URLSearchParams(location.search).get('control')==='1';
@@ -82,8 +82,14 @@ export async function cockpitMain(argv = []) {
     return timingSafeEqual(Buffer.from(value), Buffer.from(token));
   };
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
+    if (req.method === 'GET' && (url.pathname === '/xterm.js' || url.pathname === '/xterm.css')) {
+      const name = url.pathname.slice(1), type = name.endsWith('.css') ? 'text/css' : 'text/javascript';
+      res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
+      res.end(await readFile(new URL('../web/vendor/' + name, import.meta.url)));
+      return;
+    }
     if (!authorized(url, req)) { res.writeHead(401, { 'content-type': 'text/plain' }); res.end('Unauthorized. Use the URL printed by apex cockpit.'); return; }
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
