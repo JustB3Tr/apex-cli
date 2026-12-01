@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, readFile, writeFile, rm, symlink} from 'node:fs/promises';
+import {mkdtemp, mkdir, readFile, writeFile, rm, symlink, realpath} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
@@ -178,7 +178,9 @@ test('project identity does not merge distinct case-only paths or stale paths', 
     const first = await store.createProject({name: 'Upper', path: upper});
     const second = await store.createProject({name: 'Lower', path: lower});
     assert.notEqual(second.id, first.id);
-    assert.equal(second.path, lower);
+    // The store keeps the real path, so compare with the resolved one: a
+    // temporary folder may be reached through an 8.3 short name.
+    assert.equal(second.path, await realpath(lower));
 
     const staleUpper = path.join(root, 'Stale'), staleLower = path.join(root, 'stale');
     await mkdir(staleUpper);
@@ -187,7 +189,7 @@ test('project identity does not merge distinct case-only paths or stale paths', 
     await mkdir(staleLower);
     const fresh = await store.createProject({name: 'Fresh', path: staleLower});
     assert.notEqual(fresh.id, stale.id);
-    assert.equal(fresh.path, staleLower);
+    assert.equal(fresh.path, await realpath(staleLower));
   } finally {
     await rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 100});
   }

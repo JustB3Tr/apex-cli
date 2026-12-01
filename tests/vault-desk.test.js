@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, rm, realpath} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {localVault} from '../server/vault.js';
@@ -115,7 +115,11 @@ test('interactive vault desk writes, reports and deletes a note through dialogs'
   assert.deepEqual(prompts.slice(0, 6), ['Vault desk', 'Note title', 'Note content', 'Visibility', 'Vault desk', 'Delete which note?']);
   const results = printed.map(value => { try { return JSON.parse(value); } catch { return null; } }).filter(Boolean);
   assert.ok(results.some(value => value.removed === true && value.file === noteFile));
-  assert.ok(results.some(value => value.root === vault.root && value.summary));
+  // The status line reports the resolved vault folder, which can differ from
+  // the requested path when a temporary folder is reached by an 8.3 name.
+  const vaultRoot = await realpath(vault.root);
+  const roots = await Promise.all(results.map(value => value.root ? realpath(value.root).catch(() => value.root) : null));
+  assert.ok(results.some((value, index) => value.summary && roots[index] === vaultRoot));
   const summary = await vault.summary();
   assert.equal(summary.notes, 0);
 }));
