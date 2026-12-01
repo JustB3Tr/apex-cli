@@ -17,12 +17,14 @@ MCP and plugin marketplaces:
  /plugin inspect NAME@MARKET      Review a frozen source snapshot
  /plugin install NAME@MARKET      Confirm install; MCP connections still need approval
  /plugin list|enable ID|disable ID|uninstall ID
- /skills                         Discover user, project and installed plugin workflows
+ /skills                         Discover bundled, user, project and installed plugin workflows
  /skills show NAME               Read one skill
  /skills install FOLDER          Snapshot a local SKILL.md directory
  /skills enable|disable NAME      Control workflow availability
  /skill NAME [ARGUMENTS]          Invoke a selected workflow
  /PLUGIN:SKILL [ARGUMENTS]        Namespaced Claude-style invocation
+ /skill builtin:vault-onboarding  Orient this project and prepare private vault notes
+ /skill builtin:room-setup        Prepare a room brief without connecting or sharing
 
 Supports .claude-plugin manifests, skills/, commands/ and standard MCP configs.
 Hooks, install scripts, LSPs and pre-approved tools never execute automatically.

@@ -80,8 +80,8 @@ test('push sends an existing local commit even when worktree has nothing to save
 }));
 
 test('plugin installs and lifecycle stay scoped to their project',()=>scratch(async root=>{
- const {store}=await createStore(root),a=await store.createProject({name:'A',path:path.join(root,'a')}),b=await store.createProject({name:'B',path:path.join(root,'b')}),m=extensionManager(root),id='apex-dev@apex-official';await m.addMarket('builtin');await m.install(id,a);await m.install(id,b);assert.equal((await m.list()).length,2);assert.ok((await m.skills(a)).length);assert.ok((await m.skills(b)).length);
- await assert.rejects(()=>m.enable(id,false),/Choose the project/);await m.enable(id,false,b);assert.equal((await m.skills(b)).length,0);assert.ok((await m.skills(a)).length);await m.uninstall(id,b);assert.equal((await m.list()).length,1);assert.ok((await m.skills(a)).length);
+ const {store}=await createStore(root),a=await store.createProject({name:'A',path:path.join(root,'a')}),b=await store.createProject({name:'B',path:path.join(root,'b')}),m=extensionManager(root),id='apex-dev@apex-official',installedSkills=async project=>(await m.skills(project)).filter(s=>!s.builtin);await m.addMarket('builtin');await m.install(id,a);await m.install(id,b);assert.equal((await m.list()).length,2);assert.ok((await installedSkills(a)).length);assert.ok((await installedSkills(b)).length);
+ await assert.rejects(()=>m.enable(id,false),/Choose the project/);await m.enable(id,false,b);assert.equal((await installedSkills(b)).length,0);assert.ok((await installedSkills(a)).length);await m.uninstall(id,b);assert.equal((await m.list()).length,1);assert.ok((await installedSkills(a)).length);
 }));
 
 test('project plugin reinstall and uninstall preserve another project MCP configuration',()=>scratch(async root=>{

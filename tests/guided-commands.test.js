@@ -58,9 +58,9 @@ test('Docker menu selects installed images and public files without downloads',(
 test('effort med shortcut persists medium',()=>fixture(async({store})=>{await effortMenu({store,print:()=>{}},'med');assert.equal((await store.readSettings()).defaultEffort,'medium');}));
 test('disabled skills remain selectable for re-enabling without becoming model-visible',()=>fixture(async({store,project})=>{
  const folder=path.join(project.path,'.apex','skills','fixture');await mkdir(folder,{recursive:true});await writeFile(path.join(folder,'SKILL.md'),'---\nname: fixture\ndescription: Fixture workflow\n---\nRead local fixtures.');
- const extensions=extensionManager(store.home);await extensions.setSkillEnabled('project:fixture',false);assert.equal((await extensions.skills(project)).length,0);
+ const extensions=extensionManager(store.home),localSkills=async()=>(await extensions.skills(project)).filter(s=>!s.builtin);await extensions.setSkillEnabled('project:fixture',false);assert.equal((await localSkills()).length,0);
  const answers=['enable','project:fixture'],sent=[];const control=guidedCommands({store,project:()=>project,ui:{dialog:async o=>{if(o.title==='Choose skill')assert.ok(o.items.some(r=>r.value==='project:fixture'));return answers.shift();}},dispatch:async line=>sent.push(line)});
- await control('/skills');assert.deepEqual(sent,['/skills enable project:fixture']);assert.equal((await extensions.skills(project)).length,0);
+ await control('/skills');assert.deepEqual(sent,['/skills enable project:fixture']);assert.equal((await localSkills()).length,0);
 }));
 
 
