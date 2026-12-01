@@ -6,6 +6,8 @@ The separate `apex-cli-private` repository remains private.
 
 ## Release from GitHub source
 
+0. Optionally run the local release runway first: `npm run release:verify`. It runs the test suite and the runtime self-test, packs once, proves the tarball matches this checkout, installs that exact tarball into a disposable prefix and writes `artifacts/release/<version>-evidence.json` with the digest and what was checked. It publishes nothing and is a local pre-flight, not a substitute for the GitHub-built artifact below.
+
 1. Commit the intended version and lockfile, README, license/notice and workflow changes.
 2. Run the manual **Build verified npm artifact** workflow (`release-artifact.yml`) against `master`. It checks out GitHub source, installs dependencies, runs all CI tests and runtime self-tests, builds the tarball, compares its contents to that checkout and uploads the tarball/checksum/proof. It does not publish to npm.
 3. Download that run's `apex-npm-release` artifact. Verify its version, commit and SHA-256 against the GitHub run and proof before publishing. Do not substitute an older locally built tarball.

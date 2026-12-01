@@ -1,3 +1,4 @@
+import {MenuCommand} from './menu-command.js';
 import {usageSummary} from './usage-view.js';
 import {classifyInput} from './input-routing.js';
 import {approvalDialog,approvalSummary} from './approval-ui.js';
@@ -18,7 +19,7 @@ import {integrationLogin} from '../server/integrations.js';
 import {workCommands,WORK_HELP} from './work-commands.js';
 import {popupSetup,modelMenu,effortMenu,mcpMenu} from './menus.js';
 import {paletteItems,paletteTarget,settingChoices} from './palette.js';
-import {runGuide,GUIDES} from './guides.js';
+import {runGuide,GUIDES} from './guides.js';import {tour} from './home-menu.js';
 import {doctorReport,formatDoctor} from './doctor.js';
 import {dashboardRows} from './dashboard.js';
 import {cacheCommands,CACHE_HELP} from './cache-commands.js';
@@ -26,6 +27,8 @@ import {latestCache} from '../server/runtime/cache.js';
 import {freeCommands,FREE_HELP} from './free-commands.js';
 import {accountCommands,ACCOUNT_HELP} from './account-commands.js';
 import {remoteCommands,REMOTE_HELP} from './remote-commands.js';
+import {confirmSecretMessage,inspectMessage,SECRET_ACTIONS} from './secret-guard.js';
+import {preferences,resolveAlias} from './my-apex.js';
 
 import {extensionCommands,EXTENSION_HELP} from './extension-commands.js';
 
@@ -79,7 +82,7 @@ export const HELP=`APEX CLI - terminal-native coding agent
   apex cockpit [folder] --control      Allow browser input for this session
   apex cockpit [folder] --record FILE.ansi   Record the TUI stream for a reel
   apex portal [--port 8800]            Web app: chats, keys, vault, share, remote TUI
-  apex --plain                         Line-oriented terminal, no animations
+  apex --plain, --simple               Line-oriented terminal, no animations
   apex -p "request" --json              Emit a structured result
 
 
@@ -102,7 +105,11 @@ Flags: --home PATH, --approve (explicitly approve tools in one-shot mode),
 
 Commands:
 
- /help                  This guide
+ Type ? at the composer for where you are and how to get back.
+
+ /home                  Open the Home menu
+ /tour                  Five cards on moving around APEX
+ /help                  Open Home; /help full prints every command
  /setup                 Guided vault, provider, permissions and execution setup
  /budget                Optional personal spending limit; 0 = no limit
  /effort [auto|low|medium|high|xhigh|max]   Reasoning effort menu
@@ -152,7 +159,7 @@ Commands:
  /context horizon       Context budget used by the last model request
  /context policy safe|wide   Default context ceiling; wide is opt-in
 
- /menu                  Search commands and open setup menus
+ /menu                  Same as /home
  /usage                 Saved token and cost totals
  /doctor                Local setup checks; never calls a model
 
@@ -210,6 +217,23 @@ Normal startup opens no browser or HTTP server. An optional hub is explicit. Sta
 
 
 
+// Optimal string alignment: a swapped pair of letters counts as one edit.
+function editDistance(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i?j?0:i:j));for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const cost=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+cost);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[m][n];}
+
+/** The nearest command for a typo, or the way to search every command. */
+export function suggestCommand(input,commands=[]){
+ const word=String(input||'').trim().split(/\s+/)[0].toLowerCase();
+ if(!word.startsWith('/'))return '';
+ const names=[...new Set(commands.map(row=>String(row.command||row).toLowerCase()).filter(n=>n.startsWith('/')))];
+ if(!names.length||names.includes(word))return '';
+ const limit=Math.max(1,Math.min(3,Math.floor(word.length/2)));
+ const best=names.map(n=>({n,d:editDistance(word,n)})).filter(x=>x.d<=limit).sort((a,b)=>a.d-b.d||Math.abs(a.n.length-word.length)-Math.abs(b.n.length-word.length)||b.n.length-a.n.length)[0];
+ return best?'Did you mean '+best.n+'? Type /home to search every command.':'Type /home to search every command.';
+}
+
+/** The menu that fixes a failure, when APEX knows one. */
+export function fixForMessage(message){return /Choose a model with \/model/.test(String(message||''))?'/model':null;}
+
 export function parseArgs(args){
 
  const options={folder:process.cwd(),continue:false,json:false,approve:false};let positional=false;
@@ -222,6 +246,7 @@ export function parseArgs(args){
 
   else if(['--continue','--json','--approve','--help','--version','--plain'].includes(a))options[a.slice(2)]=true;
 
+  else if(a==='--simple')options.plain=true;
   else if(a==='--bypass-permissions')options.bypassPermissions=true;
   else if(a==='-h')options.help=true;
 
@@ -237,7 +262,7 @@ export function parseArgs(args){
 
 
 
-const FULL_HELP=HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP;
+export const FULL_HELP=HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP;
 
 export async function run(args=process.argv.slice(2)){
 
@@ -331,6 +356,27 @@ export async function run(args=process.argv.slice(2)){
   else if(event.type==='usage'&&!options.json){refreshDashboard().catch(()=>{});if(rl&&!event.agentId&&event.sessionId===session.id&&event.model===model)rl.footer.cache=event.cache;}
 
  }});
+
+ let routing=false;
+ /** Safe Paste: a credential-shaped message is checked before it is sent. */
+ async function guardMessage(message){
+  if(!rl)return SECRET_ACTIONS.SEND;
+  const check=inspectMessage(message);
+  if(!check.guarded)return SECRET_ACTIONS.SEND;
+  return confirmSecretMessage(rl,message);
+ }
+
+ async function sendFailed(message,error){
+  print('APEX: '+error.message);
+  const fix=fixForMessage(error.message);
+   if(!rl||routing||message.startsWith('/')||!fix)return;
+  const choice=await rl.dialog({title:'No model yet',description:'APEX needs a model before it can answer. Choose one now and it sends your message again.',items:[{value:'fix',label:'Choose a model',description:'Opens the model menu, then sends your message',search:'model provider key setup'},{value:'later',label:'Not now',description:'Your message stays in history',search:'cancel later'}]});
+  if(choice!=='fix')return;
+  routing=true;
+  try{await command(fix);if(model){print('Model ready. Sending your message again.');await chat(message);}}
+  catch(error){if(!(error instanceof MenuCommand))print('APEX: '+error.message);}
+  finally{routing=false;}
+ }
 
  const features=featureCommands({ui:rl,store,celebrate:async value=>rl?rl.celebrate(value):print('✓ '+value.title+' '+value.detail),pendingApprovals:()=>pendingApprovals.size,project:()=>project,session:()=>session,model:()=>model,mode:()=>mode,print,selectSession:value=>{session=value;showSession(value);},selectProject:async folder=>{project=await store.createProject({name:path.basename(folder),path:folder});session=await store.createSession({projectId:project.id,title:'New chat'});showSession(session);},secret:async title=>{if(!rl)throw Error('Use an interactive terminal for hidden group credentials');return (await rl.question(title,{secret:true})).trim();},confirm:async message=>rl?/^y(?:es)?$/i.test((await rl.question(message+' [y/N]')).trim()):options.approve===true});
 
@@ -439,7 +485,10 @@ export async function run(args=process.argv.slice(2)){
  const cacheCommand=cacheCommands({store,print,session:()=>session,model:()=>model,setVisible:visible=>{if(rl){rl.footer.cacheVisible=visible;rl.refreshFooter();}}});
  const freeCommand=freeCommands({store,runtime,print,getCredential:id=>process.env[providerCatalog()[id]?.keyEnv]||vault.get(id),selectModel:value=>{model=value;},confirm:async text=>rl?/^y(?:es)?$/i.test((await rl.question(text+' [y/N]')).trim()):false});
  const guidedControl=guidedCommands({...menuContext,dispatch:line=>command(line,{guided:false})});
- async function command(line,{guided=true}={}){
+ async function command(line,{guided=true,menuRedirect=false}={}){
+  try{return await commandBody(line,{guided});}catch(error){if(!(error instanceof MenuCommand)||menuRedirect)throw error;print('Menu closed; running '+error.line);return await command(error.line,{guided:true,menuRedirect:true});}
+ }
+ async function commandBody(line,{guided=true}={}){
 
   const space=line.indexOf(' '),name=(space<0?line:line.slice(0,space)).toLowerCase(),rest=space<0?'':line.slice(space+1).trim();
 
@@ -455,6 +504,7 @@ export async function run(args=process.argv.slice(2)){
   if(await contractControl.command(name,rest))return;
   if(await groupControl.command(name,rest))return;
   if(name==='/doctor'){const report=await doctorReport({store,home:store.home,projectPath:project.path});return print(formatDoctor(report));}
+  if(name==='/tour'){if(!rl)return print('The tour needs an interactive terminal. Use /help for the command list.');return tour(rl);}
   if(name==='/guide'){
    if(!rl)return print('Guides need an interactive terminal. Open Ctrl+P in the TUI and choose a Guide.');
    const choice=await rl.dialog({title:'Guides',description:'Short walkthroughs for the big features. Nothing starts until you choose.',items:GUIDES.map(g=>({value:g.id,label:g.label,description:g.description}))});
@@ -462,7 +512,7 @@ export async function run(args=process.argv.slice(2)){
    return runGuide(choice,{ui:rl,store,project:()=>project,session:()=>session,print,command:line=>command(line)});
   }
   if(name==='/palette'){if(!rl)return print('The palette needs an interactive terminal. Use /help for the command list.');return openPalette();}
-  if(name==='/help'||name==='/menu')return print(rest==='full'?FULL_HELP:helpIndex(FULL_HELP));
+  if(name==='/help'||name==='/menu'||name==='/home')return print(rest==='full'?FULL_HELP:helpIndex(FULL_HELP));
   if(name==='/collaborate-guide')return print(COLLABORATE_GUIDE);
   if(await vaultCommand.command(name,rest))return;
   if(await continuityCommand.command(name,rest))return;
@@ -627,7 +677,12 @@ export async function run(args=process.argv.slice(2)){
 
   if(name==='/shell'){if(!rl||rl.plain||!process.stdin.isTTY)throw Error('A foreground shell needs a live terminal. Use !command for one command, or /terminal new for a background shell.');print('Type exit to return to APEX. Shell is not sandboxed.');rl.pause();try{await new Promise((resolve,reject)=>{const child=spawn(process.platform==='win32'?(process.env.COMSPEC||'cmd.exe'):(process.env.SHELL||'/bin/sh'),[],{cwd:project.path,stdio:'inherit'});child.once('exit',resolve);child.once('error',reject)});}finally{rl.resume();}return;}
 
-  throw Error('Unknown command. Use /help.');
+  // A personal alias runs a real command, but only after every built-in had
+  // its chance: an alias can never shadow APEX itself.
+  const alias=resolveAlias(name,preferences(await store.readSettings()).aliases,rl?.commands||[]);
+  if(alias)return commandBody(alias+(rest?' '+rest:''),{guided});
+
+  throw Error('Unknown command '+name+'. '+(suggestCommand(name,rl?.commands)||'Use /home to search every command.'));
 
  }
 
@@ -662,7 +717,7 @@ export async function run(args=process.argv.slice(2)){
   if(!rl||busy)return;
   const settings=await store.readSettings();
   let selection;
-  try{selection=await rl.withOverlay(()=>rl.dialog({title:'Command palette',description:'Type to search settings and commands. Enter runs the highlighted item.',items:paletteItems({commands:rl.commands||[],recent:settings.paletteRecent||[]})}));}catch(error){if(error.code==='APEX_MENU_CANCELLED')return;throw error;}
+  try{selection=await rl.withOverlay(()=>rl.dialog({title:'Command palette',description:'Type to search settings, commands and your own aliases. Enter runs the highlighted item.',items:paletteItems({commands:rl.commands||[],recent:settings.paletteRecent||[],aliases:preferences(settings).aliases})}));}catch(error){if(error.code==='APEX_MENU_CANCELLED')return;throw error;}
   if(selection===null)return;
   const recent=[selection,...(settings.paletteRecent||[]).filter(value=>value!==selection)].slice(0,6);
   await store.writeSettings({paletteRecent:recent});
@@ -681,11 +736,12 @@ export async function run(args=process.argv.slice(2)){
   await accountControl.start();rendered(headerLines(rl.width,{model:model?modelLabel(model,settings.defaultEffort):'Select a model',cwd:project.path}).join('\n'));
 
   if((await store.readSettings()).onboardingVersion<2||!(await store.readSettings()).onboardingVersion){
-   try{await setup();}catch(error){if(closing)return;print('Setup incomplete: '+error.message+'. Saved choices are retained. /setup retries the guide.');}
+   try{const result=await setup();if(result?.completed)print('Ready. Press Enter to ask something, or type /home for everything else.');}catch(error){if(closing)return;print('Setup incomplete: '+error.message+'. Saved choices are retained. /setup retries the guide.');}
   }
   if(options.continue){if(session.messages?.length)showSession(session);const next=await rl.dialog({title:'Resume project',description:session.title,items:[{value:'continue',label:'Continue chat'},{value:'handoff',label:'Inspect the project handoff first'}]});if(next==='handoff')await insightCommand.handoffMenu();}
   if(!model)print('First run: /setup guides provider, model, price and Plan mode. /collaborate walks through a two-person project.');
 
+  let prefill='';
   while(!closing){
 
    const messages=(await store.getSession(session.id)).messages,usage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage);
@@ -698,20 +754,32 @@ export async function run(args=process.argv.slice(2)){
 
    if(rl){rl.chatTabs=groupControl.label();rl.setChatChannel(groupControl.channel());}
    await refreshDashboard();
-   let line;try{line=(await rl.question('',{history:true})).trim();}catch{break;}
+   let line;try{line=(await rl.question('',{history:true,prefill})).trim();}catch{break;}
+   prefill='';
 
    if(!line)continue;
+   if(line==='?'){const pick=await rl.dialog({title:'Where you are',description:'The composer. Type a question and press Enter. Esc clears the line, /home lists everything, F1 explains any menu, and Ctrl+C quits.',items:[{value:'ask',label:'Ask something',description:'Return to the composer'},{value:'home',label:'Open Home',description:'One screen for everything APEX does'},{value:'doctor',label:'Check setup',description:'Run the local doctor'}]});if(pick==='home')await command('/home');else if(pick==='doctor')await command('/doctor');continue;}
    try{
     if(line.startsWith('/')){
      const action=await classifyInput(rl,line,rl.lastSubmission?.pasted,{destination:groupControl?.tab==='group'?'group':'agent'});
-     if(action==='command')await command(line);else if(action==='message'&&!await groupControl.submit(line)){const task=chat(line).catch(error=>print('APEX: '+error.message));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
+     if(action==='command')await command(line);else if(action==='message'){
+      const verdict=await guardMessage(line);
+      if(verdict===SECRET_ACTIONS.EDIT){prefill=line;continue;}
+      if(verdict===SECRET_ACTIONS.CANCEL){print('Message not sent.');continue;}
+      if(!await groupControl.submit(line)){const task=chat(line).catch(error=>sendFailed(line,error));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
+     }
     }
     else if(line.startsWith('!')){
      if(personalTurns.size||groupControl.activeCount)throw Error('Finish or cancel active work before entering a local shell command');
      if(rl.lastSubmission?.pasted&&!await shellContext.confirm('Run this pasted shell command locally? Shells are not sandboxed.')){print('Command not executed or sent to the model.');continue;}
      await shellTurn(shellContext,line.slice(1));
-    }else if(!await groupControl.submit(line)){const task=chat(line).catch(error=>print('APEX: '+error.message));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
-   }catch(error){print('APEX: '+error.message);}
+    }else{
+     const verdict=await guardMessage(line);
+     if(verdict===SECRET_ACTIONS.EDIT){prefill=line;continue;}
+     if(verdict===SECRET_ACTIONS.CANCEL){print('Message not sent.');continue;}
+     if(!await groupControl.submit(line)){const task=chat(line).catch(error=>sendFailed(line,error));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
+    }
+   }catch(error){await sendFailed(line,error);}
 
   }
 

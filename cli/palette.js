@@ -33,7 +33,7 @@ const byValue = new Map([
   ...QUICK.map(([command]) => ['cmd:' + command, commandItem(command, 'Run · ' + command)]),
 ]);
 
-export function paletteItems({ commands = [], recent = [] } = {}) {
+export function paletteItems({ commands = [], recent = [], aliases = {} } = {}) {
   const seen = new Set(), rows = [];
   const push = (row) => { if (row && !seen.has(row.value)) { seen.add(row.value); rows.push(row); } };
 
@@ -50,6 +50,9 @@ export function paletteItems({ commands = [], recent = [] } = {}) {
   }
   for (const c of [...available.values()].sort((a, b) => a.command.localeCompare(b.command))) {
     push(commandItem(c.command, c.command, c.description || ''));
+  }
+  for (const [name, target] of Object.entries(aliases || {})) {
+    push(commandItem(name, name, 'Your alias · runs ' + target));
   }
   return rows;
 }

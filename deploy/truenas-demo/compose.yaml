@@ -1,0 +1,25 @@
+services:
+  hub:
+    build: .
+    image: apex-hub-demo:0.17.1
+    restart: unless-stopped
+    volumes:
+      - /mnt/tank/apps/apex-hub-demo/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.5
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    network_mode: service:hub
+    depends_on: [hub]
+    command: [tunnel, --no-autoupdate, --protocol, http2, --url, 'http://127.0.0.1:8789']
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.5

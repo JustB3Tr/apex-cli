@@ -15,7 +15,8 @@ const yes=async(ui,title,description='')=>await ui.dialog({title,description,ite
 
 export async function modelMenu(c,{configure=false}={}){
  const {ui}=c,providers=await c.runtime.listProviders(),presence=await c.vault.status();
- const provider=await ui.dialog({title:'Choose provider',description:'Search providers. Selecting one loads its model catalog.',items:Object.entries(providers).map(([id,p])=>item(id,p.name||id,`${id} · ${p.local?'local':presence.some(k=>k.provider===id&&(k.saved||k.environment))?'key ready':'key needed'}`))});
+ const state=(id,p)=>{const auth=presence.find(k=>k.provider===id);return p.local?'local':auth?.saved?'key saved':auth?.environment?'key from environment':'key needed';};
+ const provider=await ui.dialog({title:'Choose provider',description:'Search providers. Selecting one loads its model catalog; a key already in your environment is used as is.',items:Object.entries(providers).map(([id,p])=>item(id,p.name||id,`${id} · ${state(id,p)}`))});
  if(provider===null)return null;const config=providers[provider];
  if(!config.baseURL){const url=await field(ui,'Provider endpoint · '+provider,'https://');if(!url)return null;const settings=await c.store.readSettings();await c.store.writeSettings({providerEndpoints:{...settings.providerEndpoints,[provider]:validateBaseURL(url)}});c.runtime.invalidateModels();}
  if(config.keyEnv&&!config.optionalKey&&!presence.some(k=>k.provider===provider&&(k.saved||k.environment))){
@@ -24,7 +25,8 @@ export async function modelMenu(c,{configure=false}={}){
   if(action==='add'){const key=await field(ui,'API key · '+provider,'',true);if(!key)return null;await c.vault.set(provider,key);c.runtime.invalidateModels();}
  }
  ui.showLoading?.('Finding models','Looking up available models from '+(config.name||provider)+'...');
- const rows=await c.runtime.listModels(provider);let choice=await ui.dialog({title:'Choose model · '+provider,description:rows.length?'Search and select a model, or choose Enter exact model ID.':'No models found. Check the connection or choose Enter exact model ID.',items:[...rows.map(m=>item(m.id,m.id.slice(provider.length+1),m.contextLength?Math.round(m.contextLength/1000)+'k context':'')),item('__apex_manual_model__','Enter exact model ID','Use an ID from your provider')]});
+ const environmentKey=config.keyEnv&&!presence.some(k=>k.provider===provider&&k.saved)&&presence.some(k=>k.provider===provider&&k.environment);
+ const rows=await c.runtime.listModels(provider);let choice=await ui.dialog({title:'Choose model · '+provider,description:(environmentKey?'Using '+config.keyEnv+' from your environment. ':'')+(rows.length?'Search and select a model, or choose Enter exact model ID.':'No models found. Check the connection or choose Enter exact model ID.'),items:[...rows.map(m=>item(m.id,m.id.slice(provider.length+1),m.contextLength?Math.round(m.contextLength/1000)+'k context':'')),item('__apex_manual_model__','Enter exact model ID','Use an ID from your provider')]});
  if(choice===null)return null;if(choice==='__apex_manual_model__'){choice=await field(ui,'Exact model ID','Paste the ID from your provider');if(!choice)return null;}
  const id=choice.startsWith(provider+':')?choice:provider+':'+choice;
  if(id.length>300||/\s|[\x00-\x1f]/.test(id)||id===provider+':')throw Error('Use an exact model ID');
@@ -70,9 +72,9 @@ export async function spendingMenu(c){
 export async function popupSetup(c){
  const {ui}=c;
  try{return await ui.withOverlay(async()=>{
-  const pathChoice=await ui.dialog({title:'Welcome to APEX',description:'Choose a model and start. You can change everything later with /setup.',items:[item('quick','Quick setup','A few choices, with sensible defaults'),item('custom','Customize setup','Choose vault, permissions and execution now'),item('later','Explore first','Skip setup and configure a model later')]});
+  const pathChoice=await ui.dialog({title:'Welcome to APEX',description:'Choose a model and start, or ask a question first. Esc closes this and returns to the composer. Everything can change later with /setup.',items:[item('quick','Quick setup','A few choices, with sensible defaults'),item('custom','Customize setup','Choose vault, permissions and execution now'),item('later','Explore first','Skip setup. No model needed yet.'),item('ask','Ask a question','Close this and type at the composer')]});
   if(pathChoice===null)return {cancelled:true};
-  if(pathChoice==='later'){await c.store.writeSettings({onboardingVersion:3,onboardingCompletedAt:new Date().toISOString()});return {completed:true,modelConfigured:false};}
+  if(pathChoice==='later'||pathChoice==='ask'){await c.store.writeSettings({onboardingVersion:3,onboardingCompletedAt:new Date().toISOString()});return {completed:true,modelConfigured:false,ask:pathChoice==='ask'};}
   if(pathChoice==='quick'){
    const selected=await modelMenu(c,{configure:true});if(!selected)return {cancelled:true};
    const vault=await ui.dialog({title:'Add a notes vault?',description:'A local folder for project notes. You can add one later with /vault.',items:[item('skip','Not now'),item('create','Create a vault in this project'),item('existing','Use an existing vault')]});if(vault===null)return {cancelled:true};

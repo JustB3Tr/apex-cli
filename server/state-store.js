@@ -24,7 +24,7 @@ export async function createStore(home=process.env.APEX_HOME||path.join(os.homed
   async getProject(id){const value=(await list('projects',p=>p.id===id))[0];if(!value)throw Error('Project not found');return value;},
   async updateProject(id,changes){return doc.mutate(s=>{const p=s.projects.find(p=>p.id===id);if(!p)throw Error('Project not found');for(const key of ['vaultPath','repo','sync','contextMode','roomId'])if(Object.hasOwn(changes,key))p[key]=changes[key];return p;});},
   async listSessions(projectId){return (await list('sessions',s=>s.projectId===projectId)).map(({messages,...s})=>({...s,messageCount:messages.length}));},
-  async createSession({projectId,title}){await store.getProject(projectId);return doc.mutate(s=>{const row={id:randomUUID(),projectId,title:String(title||'New chat').slice(0,150),createdAt:stamp(),updatedAt:stamp(),messages:[]};s.sessions.push(row);return row;});},
+  async createSession({projectId,title,ownerId}){await store.getProject(projectId);return doc.mutate(s=>{const row={id:randomUUID(),projectId,title:String(title||'New chat').slice(0,150),createdAt:stamp(),updatedAt:stamp(),messages:[]};if(ownerId)row.ownerId=String(ownerId);s.sessions.push(row);return row;});},
   async forkSession(parentId,{messageId,title}={}){return doc.mutate(s=>{
    const parent=s.sessions.find(r=>r.id===parentId);if(!parent)throw Error('Parent chat not found');
    const end=messageId?parent.messages.findIndex(m=>m.id===messageId):parent.messages.length-1;if(messageId&&end<0)throw Error('Choose a message from the parent chat');

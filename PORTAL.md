@@ -18,6 +18,8 @@ Leave the portal running and open `http://127.0.0.1:8800/` in a browser on the s
 
 The portal lists non-empty chats created in the CLI. In another terminal at the checkout, run `node bin/apex.js "path/to/your/project"` with your project path, choose a model in setup or with `/model`, and send a message. Refresh the portal to see the saved chat. Both processes must use the same APEX home (default `~/.apex-cli`; set `APEX_HOME` or pass the same `--home` to both).
 
+Each portal account sees only its own chats. The owner's chats are the ones made in the terminal, and a guest starts its own conversation with **New chat**; a guest can read, post into or export its own chats, never another account's. The owner keeps sight of every chat on their own portal.
+
 ## Sign-in
 
 - **Email or phone + password** works immediately. Accounts are stored in `<home>/portal.json` with scrypt-derived credentials.
@@ -47,7 +49,7 @@ $env:APEX_WEB_OIDC='[{"id":"google","name":"Google","issuer":"https://accounts.g
 
 ## Tabs
 
-- **Chats** — list, read, send with streaming, approve/deny tools, stop a turn, export JSON, create share links, view a context summary.
+- **Chats** — start a chat for your account, list, read, send with streaming, approve/deny tools, stop a turn, export JSON, create share links, view a context summary.
 - **Providers & keys** — save/replace/remove keys, check endpoints and discover models. Keys are never returned.
 - **Vault** — browse and read Markdown, export the vault as JSON, import the same format. Path traversal is rejected.
 - **Remote TUI** — starts a new read-only cockpit session for the project and embeds it.

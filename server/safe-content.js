@@ -11,4 +11,35 @@ export function registerSecret(value){if(typeof value==='string'&&value.length>=
 // spoof terminal output.
 export function cleanText(value){return String(value).replace(/\x1b\[[0-9;]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b/g,'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'');}
 export function scrub(text){let value=String(text);for(const [key,secret] of Object.entries(process.env))if(/KEY|TOKEN|SECRET|PASSWORD/i.test(key)&&secret?.length>=10)value=value.split(secret).join('[REDACTED]');for(const secret of registered)value=value.split(secret).join('[REDACTED]');return value.replace(/\b(?:sk-(?:or-v1-|ant-[\w-]*-)?[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,}|npm_[A-Za-z0-9]{24,}|hf_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b/g,'[REDACTED]');}
+
+// Likely secrets, named by kind. The token shapes here are the ones scrub()
+// removes; the extra shapes below are shapes only, so a warning can name them
+// without changing what scrub() redacts.
+const SECRET_SHAPES=[
+ {kind:'provider-key',label:'provider API key',re:/\b(?:sk-(?:or-v1-|ant-[\w-]*-)?[A-Za-z0-9_-]{24,}|npm_[A-Za-z0-9]{24,}|hf_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,})\b/g},
+ {kind:'git-token',label:'GitHub token',re:/\b(?:gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,})\b/g},
+ {kind:'aws-key',label:'AWS access key',re:/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g},
+ {kind:'jwt',label:'JSON web token',re:/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g},
+ {kind:'private-key',label:'private key',re:/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g},
+ {kind:'connection-string',label:'connection string with a password',re:/\b(?:postgres|postgresql|mysql|mongodb\+srv|mongodb|redis|amqp|ftp):\/\/[^\s:@/]+:[^\s@/]+@/g},
+];
+
+/** Likely secrets in text, named by kind. Never returns the secret itself. */
+export function detectSecrets(text){
+ const value=String(text||''),found=[];
+ for(const shape of SECRET_SHAPES){
+  shape.re.lastIndex=0;
+  const matches=value.match(shape.re);
+  if(matches&&matches.length)found.push({kind:shape.kind,label:shape.label,count:matches.length});
+ }
+ return found;
+}
+
+/** One short sentence naming what was found, without reproducing it. */
+export function secretSummary(found){
+ const list=Array.isArray(found)?found:[];
+ if(!list.length)return 'No likely secret found.';
+ const parts=list.map(f=>f.count>1?`${f.label} (${f.count} matches)`:f.label);
+ return parts.join(', ');
+}
 export function portableMessage(message){return {id:message.id,role:message.role,content:scrub(typeof message.content==='string'?message.content:JSON.stringify(message.content)),createdAt:message.createdAt,author:message.author||null};}

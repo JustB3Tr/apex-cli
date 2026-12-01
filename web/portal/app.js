@@ -36,7 +36,7 @@ async function loadChats() {
   const { chats } = await api('/api/chats');
   lastChats = chats;
   const root = $('chats'); root.replaceChildren();
-  if (!chats.length) { root.append(el('p', 'meta', 'No saved chats yet. Open the terminal and send a message.')); return; }
+  if (!chats.length) { root.append(el('p', 'meta', 'No chats yet. Start one here, or send a message in the terminal.')); return; }
   for (const chat of chats) {
     const button = el('button', 'chat');
     button.dataset.id = chat.id;
@@ -139,6 +139,14 @@ function finishTurn() {
   running = false; $('send').disabled = false; $('stop').hidden = true;
   turnSource?.close(); turnSource = null;
 }
+
+$('new-chat').addEventListener('click', async () => {
+  try {
+    const chat = await api('/api/chats', { method: 'POST', body: JSON.stringify({ title: 'Portal chat' }) });
+    await loadChats();
+    await openChat(chat.id);
+  } catch (error) { notice(error.message); }
+});
 
 $('stop').addEventListener('click', async () => {
   if (!turnSource) return;

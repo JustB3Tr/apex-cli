@@ -6,7 +6,7 @@
 
 A terminal-native coding workspace built around **collaboration**, **saved context** and an **Obsidian-compatible vault**. Bring your own API provider or local model, work in personal and shared chats, and keep decisions connected to the code and evidence behind them.
 
-**Early release 0.20.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
+**Early release 0.21.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
 
 [Get started](#get-started) · [Why APEX](#why-apex) · [Collaboration](#collaborate-with-people-and-their-agents) · [Commands](#command-reference) · [Development](#development-and-verification)
 
@@ -18,7 +18,7 @@ A terminal-native coding workspace built around **collaboration**, **saved conte
 
 ## Web portal
 
-Run `apex portal --port 8800` for a local companion: sign in with email or phone, send messages with streaming and browser approvals, manage provider keys, read the vault, share chats and watch the live terminal. It binds loopback and uses the same APEX home. See [PORTAL.md](PORTAL.md).
+Run `apex portal --port 8800` for a local companion: sign in with email or phone, send messages with streaming and browser approvals, manage provider keys, read the vault, share chats and watch the live terminal. It binds loopback and uses the same APEX home. Each portal account sees only its own chats: a guest starts its own conversation instead of reading the owner's history, and a chat made in the terminal belongs to the owner. See [PORTAL.md](PORTAL.md).
 
 ## Why APEX
 
@@ -46,6 +46,8 @@ You need Node.js 22 or newer and npm; Node 24 is recommended.
 npm install --global apex-agent-cli
 apex
 ```
+
+On first run APEX offers four doors: **Quick setup**, **Customize setup**, **Explore first** (no model needed yet), or **Ask a question**, which closes the welcome and goes straight to the composer. If a message needs a model, APEX offers the model menu and sends the message once you choose one. Type `/home` at any time for the menu.
 
 The package is `apex-agent-cli`; the command it installs is `apex`. If you are trying the first release before its registry entry appears, install the public source instead:
 
@@ -131,7 +133,13 @@ The runtime also provides literal code search, paginated file retrieval, ranged 
 
 ## Command reference
 
-Type `/` for the native picker, or `/help` for the full reference. Exact subcommands and approval requirements are described in the linked guides.
+Type `/home` for the Home menu, `?` for where you are and how to get back, `/tour` for a five-card walkthrough, `/` for the native picker, or `/help full` for the full reference. Exact subcommands and approval requirements are described in the linked guides.
+
+### Yours, and the boundary before you send
+
+Home has one **My APEX** door for your own pins and aliases: pin the commands you use, and give a command a name of your own such as `/notes` that runs `/vault`. Both are stored on this computer, are never uploaded, and an alias can never shadow a built-in command.
+
+Before a message leaves the machine, APEX looks for likely credentials - provider keys, GitHub tokens, AWS keys, JWTs, private keys and connection strings with passwords. When it finds one it names the kind, never repeats the secret, and offers **Edit before sending**, **Send once anyway** or **Do not send**. Nothing is sent until you choose.
 
 ### Terminal and model controls
 
@@ -149,7 +157,7 @@ Type `/` for the native picker, or `/help` for the full reference. Exact subcomm
 | `!command` | Execute a local user command, save its output and optionally send that receipt to the model. |
 | `/commands` | Retrieve saved shell receipts. |
 | `/codex`, `/claude` | Explicit handoff to a separately installed official CLI. |
-| `apex --plain` | Escape-free, line-oriented menus; also selected for `TERM=dumb`. Hidden key entry is unavailable in this mode. |
+| `apex --plain` or `apex --simple` | Escape-free numbered menus, no animations, works over any SSH; also selected for `TERM=dumb`. Hidden key entry is unavailable in this mode. |
 
 ### Sessions, knowledge and collaboration
 
@@ -202,7 +210,10 @@ npm ci
 npm test
 node server/runtime/selftest.mjs
 npm pack --dry-run --ignore-scripts
+npm run release:verify
 ```
+
+`npm run release:verify` is the release runway: it runs the tests and the runtime self-test, packs once, proves the tarball matches this checkout, installs that exact tarball into a disposable prefix and writes the digest and what was checked to `artifacts/release/`. It never publishes, never pushes and never spends money.
 
 Optional walkthroughs require their documented local prerequisites:
 

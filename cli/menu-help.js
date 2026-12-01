@@ -1,6 +1,11 @@
 // Short task-oriented explanations shared by every popup.
 export function menuHelp(title,{secret=false,items}={}){
  const t=String(title).toLowerCase();
+ if(/^home$/.test(t))return 'Everything APEX does, in one place. Type to search (try model, friend or notes), Enter to open it, Esc to close.';
+ if(/^set up$/.test(t))return 'Choose a setting to change. Each one opens its own short menu and Esc returns here.';
+ if(/^work with someone$/.test(t))return 'Start or join a shared room, invite someone, or open the shared board. Esc returns here.';
+ if(/^notes$/.test(t))return 'Open the notes desk or search what you have already written. Esc returns here.';
+ if(/^check$/.test(t))return 'Inspect your setup, usage and saved evidence. Nothing here changes a setting. Esc returns here.';
  if(/find an action/.test(t))return 'Search what you want to do, like model, friend or notes. Choose an action to open its menu.';
  if(/environment.*name/.test(t))return 'Enter variable names such as OPENROUTER_API_KEY, not their secret values. Save actual credentials through the hidden credential menu.';
  if(/argument/.test(t))return 'Paste one startup argument exactly as the server publisher specifies. For a complete JSON setup, return to MCP > Paste configuration.';

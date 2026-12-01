@@ -1,5 +1,5 @@
 import {menuHelp} from './menu-help.js';
-import {commandSearch,commandDescription} from './command-discovery.js';
+import {homeMenu} from './home-menu.js';
 import {extensionManager} from '../server/extensions.js';
 
 import {modelMenu,mcpMenu,vaultSetupMenu,spendingMenu} from './menus.js';
@@ -28,10 +28,8 @@ export function guidedCommands(c){
 
  async function run(name,rest){
 
-  if(['/help','/menu'].includes(name)&&!rest&&!c.ui?.plain){
-   const common=['/setup','/model','/permissions','/effort','/new','/resume','/room','/mcp','/vault','/usage'];const commands=(c.ui.commands||[]).filter(x=>!['/help','/menu'].includes(x.command)).sort((a,b)=>(common.includes(a.command)?common.indexOf(a.command):100)-(common.includes(b.command)?common.indexOf(b.command):100));
-   const selected=await choose('Find an action',commands.map(x=>({...item(x.command,x.command,commandDescription(x.command,x.description)),search:commandSearch(x.command)})));
-   if(!await run(selected,''))await send(selected);return true;
+  if(['/help','/menu','/home'].includes(name)&&!rest&&!c.ui?.plain){
+   await homeMenu({...c,dispatch:async line=>{const [command,...args]=line.split(' ');if(line==='/memory find'){const query=await ask('Search project memory');await send(line+' '+query);}else if(!await run(command,args.join(' ')))await send(line);}});return true;
   }
   let providerAction;
 

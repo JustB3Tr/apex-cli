@@ -73,8 +73,8 @@ test('room create and join guide before dispatch and cancellation sends nothing'
 
 
 test('command picker opens a setup menu instead of dumping help text',()=>fixture(async({store,project})=>{
- const answers=['/room','join'],sent=[],titles=[];const control=guidedCommands({store,project:()=>project,ui:{commands:[{command:'/room',description:'Rooms'}],dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async line=>sent.push(line)});
- await control('/menu');assert.equal(titles[0],'Find an action');assert.equal(sent[0],'/room join');
+ const answers=['all','/room','join',null],sent=[],titles=[];const control=guidedCommands({store,project:()=>project,ui:{commands:[{command:'/room',description:'Rooms'}],dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async line=>sent.push(line)});
+ await control('/menu');assert.deepEqual(titles,['Home','Find an action','Room','Home']);assert.deepEqual(sent,['/room join']);
 }));
 
 test('room wizard reuses known server addresses without asking for an IP',()=>fixture(async({store,project})=>{

@@ -108,7 +108,7 @@ export function fit(line, width) {
 export function headerLines(width,{model='Select a model'}={}) {
  const logoWidth=Math.max(...LOGO.map(line=>[...line].length));
  const logo=width>=logoWidth?LOGO.map(line=>paintGradient(line,logoWidth)):[bold(paintGradient('APEX',4))];
- return [...logo,'',bold(fg(PALETTE.purple,'Welcome to APEX'))+'  '+fg(PALETTE.dim,model),fg(PALETTE.dim,'Ask questions, build projects, or work together.'),fg(PALETTE.dim,'/help commands  |  Ctrl+P palette  |  /room collaboration'),''].map(line=>fit(line,Math.max(1,width)));
+ return [...logo,'',bold(fg(PALETTE.purple,'Welcome to APEX'))+'  '+fg(PALETTE.dim,model),fg(PALETTE.dim,'Ask questions, build projects, or work together.'),fg(PALETTE.dim,'/home or /help  |  Ctrl+P palette  |  /room collaboration'),''].map(line=>fit(line,Math.max(1,width)));
 }
 
 /** "✦ Generating thrust... (esc to cancel, 3s)" */
@@ -172,7 +172,7 @@ export function boxLines(inner, width) {
  * and keeps the left part only as the last resort.
  */
 export function footerLine({cwd='',model='Select a model',executionLabel='no sandbox'},width) {
- const right=String(model).split('/').pop().replace(/:free$/,'');const space=Math.max(0,width-visibleWidth(right)-2);
+ const value=String(model||'').trim(),right=!value||value.toLowerCase()==='select /model'?'no model · /model':value.split('/').pop().replace(/:free$/,'');const space=Math.max(0,width-visibleWidth(right)-2);
  if(space<8)return fit(fg(PALETTE.gray,right),Math.max(1,width));
  const left=fit(cwd+'  '+executionLabel,space);return fg(PALETTE.dim,left)+' '.repeat(Math.max(2,width-visibleWidth(left)-visibleWidth(right)))+fg(PALETTE.gray,right);
 }

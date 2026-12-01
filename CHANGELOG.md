@@ -1,3 +1,11 @@
+# 0.22.0
+
+- **Safe Paste**: a message that carries a likely credential - provider key, GitHub token, AWS key, JWT, private key or connection string with a password - is noticed locally before the first request. The warning names the kind and never repeats the secret, and offers edit, send once or do not send. Nothing is sent until you choose, and ordinary text is never slowed down.
+- **My APEX**: Home has one door for your own pins and aliases. Pin the commands you use and give a command a personal name such as `/notes` that runs `/vault`. Preferences live on this computer, are never uploaded, and an alias can never shadow a built-in command.
+- **Portal chats are per account**: each signed-in portal account sees and exports only its own chats. A guest starts its own conversation instead of reading the owner's history, and a chat made in the terminal belongs to the owner. The portal has a **New chat** action so every account can start one.
+- **Release runway**: `npm run release:verify` runs the tests and the runtime self-test, packs once, proves the tarball matches the checkout, installs that exact tarball into a disposable prefix and records the digest with what was checked. It never publishes, pushes or spends money.
+- Package verification works with a relative tarball path, so the same proof runs on Windows, macOS and Linux.
+
 # 0.18.0
 
 - Restore large APEX branding with concise welcome and command hints; compact composer and model footer.

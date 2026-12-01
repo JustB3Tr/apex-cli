@@ -1,5 +1,6 @@
 import {systemClipboard} from './clipboard.js';
 import {menuHelp} from './menu-help.js';
+import {MenuCommand} from './menu-command.js';
 import {commandSearch,commandDescription} from './command-discovery.js';
 import {emitKeypressEvents} from 'node:readline';
 import {EventEmitter} from 'node:events';
@@ -23,7 +24,7 @@ const clean=text=>stripVTControlCharacters(text).replace(/[\x00-\x1f\x7f-\x9f]/g
 /** Small inline terminal editor. It never starts a browser or hides scrollback. */
 export class TerminalUI extends EventEmitter{
  constructor(input,output,{clipboard=systemClipboard()}={}){
-  super();this.clipboard=clipboard;this.input=input;this.output=output;this.history=[];this.footer={cwd:'',model:''};this.mode='build';this.cursorRow=0;this.active=null;this.stopped=false;this.pasteSerial=0;this.motion=process.env.APEX_REDUCED_MOTION==='1'?'reduced':process.env.TERM==='dumb'?'off':'full';this.frame=0;
+  super();this.clipboard=clipboard;this.input=input;this.output=output;this.history=[];this.footer={cwd:'',model:''};this.mode='build';this.cursorRow=0;this.active=null;this.dialogTitles=[];this.stopped=false;this.pasteSerial=0;this.motion=process.env.APEX_REDUCED_MOTION==='1'?'reduced':process.env.TERM==='dumb'?'off':'full';this.frame=0;
   this.keyInput=new PassThrough();this.decoder=new StringDecoder('utf8');this.inputBuffer='';emitKeypressEvents(this.keyInput);this.onKey=(text,key)=>this.key(text,key||{});this.onResize=()=>{if(this.overlayDepth){this.overlayResized=true;if(this.active)this.render();}else this.redrawScreen();};
   this.onData=chunk=>{clearTimeout(this.inputTimer);this.inputBuffer+=typeof chunk==='string'?chunk:this.decoder.write(chunk);this.processInput();};input.on('data',this.onData);
   this.statusTimer=setInterval(()=>{if(this.active&&this.drawn&&this.footer.cache&&this.footer.cacheVisible!==false)this.refreshFooter();},1000);this.statusTimer.unref();
@@ -52,15 +53,15 @@ export class TerminalUI extends EventEmitter{
   this.output.write('\x1b[?1049h\x1b[2J');
   try{return await fn();}finally{this.clear();this.active=null;this.overlayDepth=0;this.mouse(false);this.output.write('\x1b[?1049l');for(const entry of this.overlayWrites||[])this.write(entry.value,{trusted:entry.trusted});this.overlayWrites=[];if(!this.stopped){this.active=suspended;if(working&&this.workEpoch===workEpoch)this.startWorking({...working,activity:this.activity});if(this.overlayResized){this.overlayResized=false;this.redrawScreen();}else if(suspended)this.render();}else suspended?.reject(Error('Terminal closed'));}
  }
- async dialog({title,description='',items,input=false,secret=false,placeholder='',allowCustom=false,copyValue,defaultValue}={}){
+ async dialog({title,description='',items,input=false,secret=false,placeholder='',allowCustom=false,copyValue,defaultValue,path}={}){
   description ||= menuHelp(title,{secret,items});
-  if(!this.overlayDepth)return this.withOverlay(()=>this.dialog({title,description,items,input,secret,placeholder,allowCustom,copyValue,defaultValue}));
-  return this.question('',{secret,dialog:{title,description,items,input,placeholder,allowCustom,copyValue,defaultValue}});
+  if(!this.overlayDepth)return this.withOverlay(()=>this.dialog({title,description,items,input,secret,placeholder,allowCustom,copyValue,defaultValue,path}));
+  return this.question('',{secret,dialog:{title,description,items,input,placeholder,allowCustom,copyValue,defaultValue,path}});
  }
  showLoading(title,description=''){if(!this.overlayDepth||this.active)return;const width=Math.max(1,this.width-4),row=Math.max(1,Math.floor((this.output.rows||24)/2));this.output.write('\x1b[2J'+`\x1b[${row};3H`+fit(fg(PALETTE.purple,clean(title)),width)+(description?`\x1b[${row+1};3H`+fit(fg(PALETTE.dim,clean(description)),width):''));}
  async vaultGraph(graph,state={}){if(!this.overlayDepth)return this.withOverlay(()=>this.vaultGraph(graph,state));return this.question('',{dialog:{graph,state:{selection:0,zoom:1,panX:0,panY:0,query:'',privateVisible:true,...state}}});}
  renderVaultGraph(){if(this.tinyScreen()){this.renderTinyScreen();return;}const a=this.active,g=graphRows(a.dialog.graph,{width:this.width,height:Math.max(4,(this.output.rows||24)-1),...a.dialog.state});this.graphSelection=g;this.dialogHits=[];this.output.write('\x1b[H\x1b[2J'+g.lines.join('\r\n'));this.drawn=false;this.mouse(false);}
- dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const text=this.expanded().trim(),terms=text.toLowerCase().split(/\s+/).filter(Boolean),items=a.dialog.items.filter(item=>terms.every(term=>(item.label+' '+String(item.value)+' '+(item.description||'')+' '+(item.search||'')).toLowerCase().includes(term)));if(!a.dialog.allowCustom||!text||/\s/.test(text))return items;const exact=items.find(item=>String(item.value).toLowerCase()===text.toLowerCase()||item.label.toLowerCase()===text.toLowerCase());if(exact)return [exact,...items.filter(item=>item!==exact)];const custom={value:text,label:'Use exact ID: '+text,description:'Use the text you typed exactly'};return /[/:]/.test(text)||!items.length?[custom,...items]:[...items,custom];}
+ dialogItems(){const a=this.active;if(!a?.dialog?.items)return [];const text=this.expanded().trim(),stop=new Set('a an the to for of my i is it and or with how do can want need please in on at get me this that'.split(' ')),terms=text.toLowerCase().split(/\s+/).filter(term=>term&&!stop.has(term)),all=a.dialog.items,hay=item=>(item.label+' '+String(item.value)+' '+(item.description||'')+' '+(item.search||'')).toLowerCase(),every=terms.length?all.filter(item=>terms.every(term=>hay(item).includes(term))):all,items=terms.length&&!every.length?all.filter(item=>terms.some(term=>hay(item).includes(term))):every;if(!a.dialog.allowCustom||!text||/\s/.test(text))return items;const exact=items.find(item=>String(item.value).toLowerCase()===text.toLowerCase()||item.label.toLowerCase()===text.toLowerCase());if(exact)return [exact,...items.filter(item=>item!==exact)];const custom={value:text,label:'Use exact ID: '+text,description:'Use the text you typed exactly'};return /[/:]/.test(text)||!items.length?[custom,...items]:[...items,custom];}
  mouse(enabled){if(this.mouseEnabled===enabled)return;this.mouseEnabled=enabled;this.output.write(enabled?'\x1b[?1000h\x1b[?1006h':'\x1b[?1000l\x1b[?1006l');}
  tinyScreen(){return (this.output.rows||24)<6||(this.output.columns||80)<12;}
  renderTinyScreen(){const width=Math.max(1,(this.output.columns||80)-1),lines=['APEX: enlarge terminal','Esc returns without selecting'].slice(0,this.output.rows||24);this.output.write('\x1b[2J\x1b[H'+lines.map(line=>fit(line,width)).join('\r\n'));this.dialogBounds={left:1,right:width,top:1,bottom:lines.length};this.dialogHits=[];this.drawn=false;this.mouse(false);}
@@ -71,7 +72,7 @@ export class TerminalUI extends EventEmitter{
   const border=s=>fg(PALETTE.purple,s),dim=s=>fg(PALETTE.dim,s),title=bold(fg(PALETTE.purple,clean(d.title)));
   let lines=[],inputIndex,visibleRows=[];
   if(a.helpExpanded){
-   const text=wrapCells(clean(d.description)+' '+(d.items?'Type to filter the choices, then use Up/Down and Enter.':'Type or paste a value, then press Enter. Hidden fields are never copied.')+' F6 copies your draft or choice. F7 pastes without submitting. F1 or Esc returns to your form.',inner),count=Math.max(1,height-6);
+   const trail=d.path?.length?d.path:this.dialogTitles,parent=trail.at(-2),text=[...wrapCells(clean(d.description),inner),'',...wrapCells('Enter: '+(d.items?'select the highlighted choice':'use the value you typed')+' or run a typed /command.',inner),...wrapCells('Esc: back to '+(parent?clean(parent):'the composer')+'.',inner),...wrapCells('F6 copies '+(d.items?'the highlighted choice':'your draft')+'. F7 pastes without submitting. F1 or Esc closes this help.',inner)],count=Math.max(1,height-6);
    a.helpScroll=Math.max(0,Math.min(a.helpScroll||0,Math.max(0,text.length-count)));
    lines=[title,...text.slice(a.helpScroll,a.helpScroll+count),dim(inner<34?'F1/Esc back':'↑↓ scroll · F1/Esc back')];
   }else{
@@ -80,15 +81,15 @@ export class TerminalUI extends EventEmitter{
    inputIndex=lines.length;
    const prefix=d.items?(inner>=24?'Search: ':'Find: '):'> ',capacity=Math.max(1,inner-cellWidth(prefix)),display=a.secret?'':this.display(a.text),before=a.secret?'':this.display(graphemes(a.text).slice(0,a.cursor).join('')),editor=inputWindow(display,graphemes(before).length,capacity);
    lines.push(fg(PALETTE.cyan,prefix)+(a.secret?(a.text?'[hidden]':dim(d.defaultValue??d.placeholder)):clean(editor.text)||dim(d.defaultValue??d.placeholder)));
-   const hint=inner<58?(d.items?'↑↓ Enter Esc F1':'Enter Esc F1'):(d.items?'↑↓ choose · Enter select · Esc cancel · F1 help':'Enter continue · Esc cancel · F1 help');
-   const footer=[dim(this.clipboardNotice||hint),...(height>=14?[dim('F6 copy · F7 paste')]:[])];
-   const selected=items[a.selection],details=height>=16&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,height>=22?2:1):[];
+   const trailForHint=d.path?.length?d.path:this.dialogTitles,escWord=trailForHint.length>1?'Esc back':trailForHint.length===1?'Esc close':'Esc cancel',hint=inner<58?(d.items?'↑↓ Enter '+escWord+' F1':'Enter '+escWord+' F1'):(d.items?'↑↓ choose · Enter select · '+escWord+' · F1 help':'Enter continue · '+escWord+' · F1 help');
+   const footer=[dim(this.clipboardNotice||hint),...(height>=14&&!a.secret?[dim('F6 copy · F7 paste')]:[])];
+   const selected=items[a.selection],details=inner<48&&height>=16&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,height>=22?2:1):[];
    if(d.items){
     if(height>=14)lines.push('');
     const count=Math.max(1,Math.min(7,height-2-lines.length-footer.length-details.length-(details.length?1:0))),start=Math.max(0,Math.min(a.selection-count+1,Math.max(0,items.length-count))),rows=items.slice(start,start+count);
     visibleRows=rows.map((item,i)=>({item,line:lines.length+i}));
-    lines.push(...rows.map((item,i)=>{const label=clean(item.label),selected=start+i===a.selection,heading=selected?fg(PALETTE.purple,'› '+label):'  '+label;return d.title==='Find an action'&&inner>=48&&item.description?heading+' '.repeat(Math.max(2,20-cellWidth(label)))+dim(clean(item.description)):heading;}));
-    if(!items.length)lines.push(dim(d.allowCustom?'Enter uses this exact ID':'No matches. Clear search to try again.'));
+    lines.push(...rows.map((item,i)=>{const label=clean(item.label),selected=start+i===a.selection,heading=selected?fg(PALETTE.purple,'› '+label):'  '+label;const gap=Math.max(2,20-cellWidth(label)),room=inner-visibleWidth(heading)-gap;if(!(inner>=48&&item.description&&room>1))return heading;const text=clean(item.description),width=room-1,shown=cellWidth(text)>width?fit(text,Math.max(1,width-1)).replace(/\s+$/,'')+'…':text;return heading+' '.repeat(gap)+dim(shown);}));
+    if(!items.length)lines.push(dim(d.allowCustom?'Enter uses this exact ID':'No match. Esc goes back; type a /command and press Enter to run it.'));
     if(details.length)lines.push('',...details.map(dim));
     this.dialogRange={start,end:start+rows.length,total:items.length};
    }
@@ -96,7 +97,8 @@ export class TerminalUI extends EventEmitter{
    this.dialogEditor={prefix:cellWidth(prefix),cursor:editor.cursor};
   }
   lines=lines.slice(0,Math.max(1,height-2));
-  const top=Math.max(1,Math.floor((height-lines.length-2)/2)+1),left=Math.max(1,Math.floor(((this.output.columns||80)-w)/2)+1),box=[border('╭'+'─'.repeat(w-2)+'╮'),...lines.map(line=>{const clipped=fit(line,inner);return border('│ ')+clipped+' '.repeat(Math.max(0,inner-visibleWidth(clipped)))+border(' │');}),border('╰'+'─'.repeat(w-2)+'╯')];
+  const trail=d.path?.length?d.path:this.dialogTitles,crumb=trail.length>1?'─ '+trail.map(clean).join(' › ')+' ':'';const crumbText=cellWidth(crumb)>w-2?fit(crumb,w-3)+'…':crumb,topBorder=crumb?border('╭')+dim(crumbText)+border('─'.repeat(Math.max(0,w-2-cellWidth(crumbText)))+'╮'):border('╭'+'─'.repeat(w-2)+'╮');
+  const top=Math.max(1,Math.floor((height-lines.length-2)/2)+1),left=Math.max(1,Math.floor(((this.output.columns||80)-w)/2)+1),box=[topBorder,...lines.map(line=>{const clipped=fit(line,inner);return border('│ ')+clipped+' '.repeat(Math.max(0,inner-visibleWidth(clipped)))+border(' │');}),border('╰'+'─'.repeat(w-2)+'╯')];
   this.output.write('\x1b[2J'+box.map((line,i)=>`\x1b[${top+i};${left}H`+line).join(''));
   if(inputIndex!==undefined)this.output.write(`\x1b[${top+inputIndex+1};${Math.min(left+w-3,left+2+this.dialogEditor.prefix+this.dialogEditor.cursor)}H`);
   else this.output.write(`\x1b[${top+lines.length};${left+2}H`);
@@ -177,10 +179,12 @@ export class TerminalUI extends EventEmitter{
   if(this.overlayDepth)this.overlayResized=true;else this.redrawScreen();
  }
 
- async question(label='',{history=false,secret=false,preserveWhitespace=false,dialog}={}){
+ async question(label='',{history=false,secret=false,preserveWhitespace=false,dialog,prefill=''}={}){
   if(this.stopped)throw Error('Terminal closed');if(this.active)throw Error('Another prompt is active');
   this.clearWorking();if(label){const text=terminalText(label)+'\r\n';this.rememberOutput(text);this.output.write(text);}
-  return new Promise((resolve,reject)=>{this.clipboardNotice='';this.active={text:'',cursor:0,resolve,reject,history:history&&!secret,secret,preserveWhitespace,dialog,pastes:new Map(),index:this.history.length,draft:''};this.render();});
+  if(dialog)this.dialogTitles.push(dialog.title||'');
+  const start=String(prefill||'');
+  try{return await new Promise((resolve,reject)=>{this.clipboardNotice='';this.active={text:start,cursor:start.length,resolve,reject,history:history&&!secret,secret,preserveWhitespace,dialog,pastes:new Map(),index:this.history.length,draft:''};this.render();});}finally{if(dialog)this.dialogTitles.pop();}
  }
  cancelQuestion(){const a=this.active;if(!a)return;this.clear();this.active=null;a.resolve('');}
  key(text,key){
@@ -204,7 +208,7 @@ export class TerminalUI extends EventEmitter{
    const items=this.dialogItems();
    if(key.name==='escape'){this.finishDialog(null);return;}
    if(['up','down'].includes(key.name)&&a.dialog.items){a.selection=((a.selection||0)+(key.name==='up'?-1:1)+Math.max(1,items.length))%Math.max(1,items.length);this.render();return;}
-   if(['return','enter'].includes(key.name)){if(!a.dialog.items)this.finishDialog(this.expanded()||String(a.dialog.defaultValue??''));else if(items.length)this.finishDialog(items[a.selection||0].value);else if(a.dialog.allowCustom&&this.expanded().trim())this.finishDialog(this.expanded().trim());return;}
+   if(['return','enter'].includes(key.name)){const line=this.expanded().trim(),token=line.split(/\s/)[0].toLowerCase(),known=/^\/[A-Za-z][\w-]*(?:\s|$)/.test(line)&&(this.commands||[]).some(c=>String(c.command).toLowerCase()===token),exact=(a.dialog.items||[]).some(item=>[item.label,item.value].some(value=>String(value??'').toLowerCase()===line.toLowerCase()));if(known&&!exact&&!a.dialog.secret){this.active=null;this.mouse(false);this.clear();a.reject(new MenuCommand(line));return;}if(!a.dialog.items)this.finishDialog(this.expanded()||String(a.dialog.defaultValue??''));else if(items.length)this.finishDialog(items[a.selection||0].value);else if(a.dialog.allowCustom&&this.expanded().trim())this.finishDialog(this.expanded().trim());return;}
    if(key.name==='tab')return;
   }
   if(a.history&&key.ctrl&&key.name==='g'){this.emit('tabs');return;}

@@ -22,3 +22,6 @@ idea-log.md
 credentials*.json
 auth-token
 hub-owner-token
+
+# Staged release checksums belong to a release, not the source tree.
+*.tgz.sha256

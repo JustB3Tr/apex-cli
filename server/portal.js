@@ -38,6 +38,11 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ 
 const json = (res, status, value) => { const body = JSON.stringify(value); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(body); };
 const fail = (res, status, message) => json(res, status, { error: message });
 
+// A chat belongs to the portal account that started it. Chats made in the
+// terminal belong to the portal owner. No account can read, post into or
+// export another account's chats.
+const canSeeChat = (user, session) => Boolean(user?.owner) || String(session?.ownerId || '') === String(user?.id || '');
+
 function cookies(req) {
   return Object.fromEntries(String(req.headers.cookie || '').split(';').map((part) => part.trim().split('=')).filter((p) => p.length === 2).map(([k, v]) => [k, decodeURIComponent(v)]));
 }
@@ -494,22 +499,35 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const chats = [];
         for (const project of projects) {
           for (const session of await store.listSessions(project.id)) {
+            if (!canSeeChat(auth.user, session)) continue;
             const count = session.messageCount ?? session.messages?.length ?? 0;
-            if (!includeEmpty && count === 0) continue;
+            if (!includeEmpty && count === 0 && String(session.ownerId || '') !== String(auth.user.id)) continue;
             chats.push({ projectId: project.id, project: project.name, id: session.id, title: session.title, updatedAt: session.updatedAt, messages: count });
           }
         }
         chats.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
         return json(res, 200, { chats });
       }
+      if (method === 'POST' && url.pathname === '/api/chats') {
+        const { projectId, title } = await body(req);
+        const projects = await store.listProjects();
+        const project = projects.find((row) => row.id === String(projectId || '')) || projects[0];
+        if (!project) return fail(res, 400, 'Create a project in the terminal first');
+        const session = await store.createSession({ projectId: project.id, title: String(title || 'Portal chat').slice(0, 150), ownerId: auth.user.id });
+        return json(res, 201, { id: session.id, title: session.title, projectId: project.id, project: project.name });
+      }
       if (method === 'GET' && /^\/api\/chats\/[^/]+$/.test(url.pathname)) {
-        const id = url.pathname.split('/')[3], session = await store.getSession(id), project = await store.getProject(session.projectId);
+        const id = url.pathname.split('/')[3], session = await store.getSession(id);
+        if (!canSeeChat(auth.user, session)) return fail(res, 404, 'Chat not found');
+        const project = await store.getProject(session.projectId);
         const projections = await store.records('events', { projectId: project.id, type: 'context_projection' });
         const projection = projections.filter((e) => e.data?.sessionId === id && !e.data.agentId).at(-1)?.data || null;
         return json(res, 200, { title: session.title, project: project.name, projection, messages: session.messages.map((m) => ({ role: m.role, content: clean(m.content, 60_000), createdAt: m.createdAt, usage: m.usage || null, error: Boolean(m.error) })) });
       }
       if (method === 'POST' && /^\/api\/chats\/[^/]+\/message$/.test(url.pathname)) {
-        const id = url.pathname.split('/')[3], session = await store.getSession(id), settings = await store.readSettings();
+        const id = url.pathname.split('/')[3], session = await store.getSession(id);
+        if (!canSeeChat(auth.user, session)) return fail(res, 404, 'Chat not found');
+        const settings = await store.readSettings();
         const { message } = await body(req);
         if (typeof message !== 'string' || !message.trim() || message.length > 20_000) return fail(res, 400, 'Enter a message of 1-20000 characters');
         if (!settings.defaultModel) return fail(res, 400, 'Choose a model in the terminal first');
@@ -564,11 +582,13 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       }
       if (method === 'GET' && url.pathname.startsWith('/api/chats/') && url.pathname.endsWith('/export')) {
         const id = url.pathname.split('/')[3], session = await store.getSession(id);
+        if (!canSeeChat(auth.user, session)) return fail(res, 404, 'Chat not found');
         const exported = { type: 'apex-chat-export', version: 1, title: session.title, exportedAt: new Date().toISOString(), messages: session.messages.map(portableMessage) };
         res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="apex-chat-${id.slice(0, 8)}.json"` }); return res.end(JSON.stringify(exported, null, 1));
       }
       if (method === 'POST' && url.pathname.startsWith('/api/chats/') && url.pathname.endsWith('/share')) {
         const id = url.pathname.split('/')[3], session = await store.getSession(id);
+        if (!canSeeChat(auth.user, session)) return fail(res, 404, 'Chat not found');
         const existing = (await db.read()).shares.filter((s) => s.userId === auth.user.id && !s.revokedAt && s.expiresAt > now());
         if (existing.length >= 100) return fail(res, 429, 'Too many active share links; revoke one first');
         const messages = session.messages.filter((m) => ['user', 'assistant'].includes(m.role) && m.content).slice(-80).map((m) => ({ role: m.role, content: clean(m.content, 8000) }));

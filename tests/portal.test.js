@@ -188,7 +188,14 @@ test('portal gates extra signups, issues invites, logs out and streams a compose
     const project = await store.createProject({ name: 'Composer', path: await mkdtemp(path.join(os.tmpdir(), 'apex-portal-compose-')) });
     const session = await store.createSession({ projectId: project.id, title: 'Composer chat' });
     await store.writeSettings({ defaultModel: 'ollama:fixture' });
-    const sent = await fetch(portal.url + 'api/chats/' + session.id + '/message', { method: 'POST', headers: { cookie: friendCookie, 'x-csrf': friend.csrf, 'content-type': 'application/json' }, body: JSON.stringify({ message: 'hello' }) });
+    // A guest cannot post into a chat that belongs to the owner's terminal.
+    const foreign = await fetch(portal.url + 'api/chats/' + session.id + '/message', { method: 'POST', headers: { cookie: friendCookie, 'x-csrf': friend.csrf, 'content-type': 'application/json' }, body: JSON.stringify({ message: 'hello' }) });
+    assert.equal(foreign.status, 404);
+    // A guest starts its own chat and talks to the agent there.
+    const own = await fetch(portal.url + 'api/chats', { method: 'POST', headers: { cookie: friendCookie, 'x-csrf': friend.csrf, 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Guest chat' }) });
+    assert.equal(own.status, 201);
+    const { id: guestChat } = await own.json();
+    const sent = await fetch(portal.url + 'api/chats/' + guestChat + '/message', { method: 'POST', headers: { cookie: friendCookie, 'x-csrf': friend.csrf, 'content-type': 'application/json' }, body: JSON.stringify({ message: 'hello' }) });
     assert.equal(sent.status, 202);
     const { turnId } = await sent.json();
     const stream = await fetch(portal.url + 'api/turns/' + turnId, { headers: { cookie: friendCookie } });

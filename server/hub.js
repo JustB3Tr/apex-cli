@@ -1,7 +1,8 @@
 import http from 'node:http';import https from 'node:https';
 import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';import {readFile,writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';
 import {document} from './document.js';import {digest} from './safe-content.js';
-const token=()=>randomBytes(32).toString('base64url'),uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v),fail=(code,message)=>{const e=Error(message);e.status=code;throw e;},sameDigest=(value,expected)=>{const a=Buffer.from(digest(String(value??'')),'hex'),b=Buffer.from(String(expected??''),'hex');return a.length===b.length&&b.length>0&&timingSafeEqual(a,b);};
+// Compare a plaintext value with its stored hexadecimal digest.
+const token=()=>randomBytes(32).toString('base64url'),uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v),fail=(code,message)=>{const e=Error(message);e.status=code;throw e;},sameDigest=(value,expected)=>{if(typeof value!=='string'||!value||typeof expected!=='string'||!/^(?:[a-f0-9]{2})+$/i.test(expected))return false;const a=Buffer.from(digest(value),'hex'),b=Buffer.from(expected,'hex');return a.length===b.length&&timingSafeEqual(a,b);};
 export const HUB_LIMITS={maxRooms:100,maxMembersPerRoom:64,maxInvitesPerRoom:256,maxEventsPerRoom:10000,maxRoomBytes:16*1024*1024,maxHubBytes:64*1024*1024,maxPresenceBytes:4096,presenceTTLms:90000};
 export function safeEndpoint(input){const u=new URL(input);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw Error('Use HTTPS outside loopback, without URL credentials or query');return u.origin;}
 export async function createHub({home,host='127.0.0.1',port=0,tls,bootstrapToken,limits:overrides={},now=Date.now}={}){
