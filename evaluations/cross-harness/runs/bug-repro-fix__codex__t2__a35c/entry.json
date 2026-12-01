@@ -1,0 +1,7 @@
+{
+ "runId": "bug-repro-fix__codex__t2__a35c",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "bug-repro-fix"
+}

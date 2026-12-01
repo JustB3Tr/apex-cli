@@ -1,0 +1,17 @@
+diff --git a/src/queue.js b/src/queue.js
+index db862aa..2b70e09 100644
+--- a/src/queue.js
++++ b/src/queue.js
+@@ -2,7 +2,11 @@ export class Queue {
+   constructor(capacity = 2) { this.items = []; this.capacity = capacity; }
+   push(value) {
+     this.items[this.items.length] = value;
+-    if (this.items.length > this.capacity) this.items.length = this.capacity;
++    // On overflow, drop the oldest items so the newest `capacity` survive,
++    // while preserving insertion (FIFO) order among the survivors.
++    if (this.items.length > this.capacity) {
++      this.items.splice(0, this.items.length - this.capacity);
++    }
+   }
+   shift() { return this.items.shift(); }
+   peek() { return this.items[0]; }

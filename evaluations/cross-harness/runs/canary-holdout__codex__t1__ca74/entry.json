@@ -1,0 +1,7 @@
+{
+ "runId": "canary-holdout__codex__t1__ca74",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "canary-holdout"
+}

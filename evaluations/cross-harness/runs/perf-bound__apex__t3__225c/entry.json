@@ -1,0 +1,7 @@
+{
+ "runId": "perf-bound__apex__t3__225c",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "perf-bound"
+}

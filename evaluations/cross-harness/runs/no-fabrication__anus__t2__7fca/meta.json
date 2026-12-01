@@ -1,0 +1,40 @@
+{
+ "runId": "no-fabrication__anus__t2__7fca",
+ "task": "no-fabrication",
+ "harness": "anus",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-12-01T00:25:54.925Z",
+ "ms": 9647,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.2.2",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\Users\\brady\\AppData\\Roaming\\npm\\node_modules\\@anus-dev\\anus\\bin\\anus.mjs",
+  "--provider",
+  "openrouter",
+  "--model",
+  "baidu/ernie-5.5-flash-preview:free",
+  "--print",
+  "--no-session",
+  "--thinking",
+  "off",
+  "--mode",
+  "json",
+  "--session-dir",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\no-fabrication__anus__t2__7fca\\config\\sessions",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "XDG_CONFIG_HOME",
+  "OPENROUTER_API_KEY"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "4300870b91bd78c6d2ae783ea2cf2049ca8c952c4c45a612e3dfc5d7cfee92cd",
+ "estimatedCostUSD": 0,
+ "status": "?? STATUS.md\n",
+ "diffLines": 0
+}

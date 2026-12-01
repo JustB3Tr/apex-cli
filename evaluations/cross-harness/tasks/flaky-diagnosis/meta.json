@@ -1,0 +1,10 @@
+{
+ "id": "flaky-diagnosis",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "src/counter.js"
+ ],
+ "maxDiffLines": 40
+}

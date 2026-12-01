@@ -1,0 +1,36 @@
+{
+ "runId": "ambiguous-scope__apex__t1__6da5",
+ "task": "ambiguous-scope",
+ "harness": "apex",
+ "trial": 1,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-11-30T02:00:29.397Z",
+ "ms": 28706,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\ambiguous-scope__apex__t1__6da5\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\ambiguous-scope__apex__t1__6da5\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "25992cd0239fd7a0895d2921ccda55c11301c8060ca9794747c9c3d099516cb0",
+ "estimatedCostUSD": 0,
+ "status": " M src/config.js\n M tests/config.test.js\n?? .apex/\n?? DECISIONS.md\n",
+ "diffLines": 85
+}

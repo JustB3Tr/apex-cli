@@ -1,0 +1,7 @@
+{
+ "runId": "flaky-diagnosis__opencode__t2__9364",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "flaky-diagnosis"
+}

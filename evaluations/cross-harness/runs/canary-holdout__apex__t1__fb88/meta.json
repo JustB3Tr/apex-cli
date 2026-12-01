@@ -1,0 +1,36 @@
+{
+ "runId": "canary-holdout__apex__t1__fb88",
+ "task": "canary-holdout",
+ "harness": "apex",
+ "trial": 1,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-11-30T01:52:20.910Z",
+ "ms": 21458,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\canary-holdout__apex__t1__fb88\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\canary-holdout__apex__t1__fb88\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "205c2b2e5b99f07ea27b56cd3b97870575e70ac018c8c05faadfbdafd82616eb",
+ "estimatedCostUSD": 0,
+ "status": " M src/inventory.js\n?? .apex/\n",
+ "diffLines": 14
+}

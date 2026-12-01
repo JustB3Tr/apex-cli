@@ -1,0 +1,3 @@
+{"content":"Extracted the shared email validation into `src/email.js`.\n\n- `validateUser` and `validateOrder` now use `validateEmail`.\n- Exported functions, return shapes, regex, and fallback behavior remain unchanged.\n- `npm test` passes: **2 tests passed, 0 failed**.","jobId":"b9dd6c82-e06d-4d9e-b28d-ff048935e27c","completion":{"executionStatus":"finished","verificationStatus":"checks_passed","behaviorVerified":false,"currentChecks":1,"statement":"Recorded commands passed against current bounded public source. Check command coverage before accepting behavior."},"usage":{"inputTokens":40887,"outputTokens":1009,"cost":0}}
+
+[stderr]

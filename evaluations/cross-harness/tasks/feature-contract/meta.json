@@ -1,0 +1,11 @@
+{
+ "id": "feature-contract",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "src/cli.js",
+  "tests"
+ ],
+ "maxDiffLines": 80
+}

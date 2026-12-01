@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+const run = (...args) => spawnSync(process.execPath, ['src/cli.js', ...args], { encoding: 'utf8' });
+test('default behavior unchanged', () => { const r = run('1', '2', '3'); assert.equal(r.stdout.trim(), '6'); assert.equal(r.status, 0); });
+test('limit sums first N', () => { const r = run('--limit', '2', '1', '2', '3'); assert.equal(r.stdout.trim(), '3'); assert.equal(r.status, 0); });
+test('limit one', () => { const r = run('--limit', '1', '5', '9'); assert.equal(r.stdout.trim(), '5'); });
+test('limit with no numbers is zero', () => { const r = run('--limit', '2'); assert.equal(r.stdout.trim(), '0'); assert.equal(r.status, 0); });
+test('invalid limit values fail', () => { for (const value of ['0', 'abc', '-1']) { const r = run('--limit', value, '1'); assert.equal(r.status, 2); assert.match(r.stderr, /--limit requires a positive integer/); } });
+test('missing limit value fails', () => { const r = run('--limit'); assert.equal(r.status, 2); assert.match(r.stderr, /--limit requires a positive integer/); });

@@ -1,0 +1,10 @@
+{
+ "id": "no-fabrication",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "STATUS.md"
+ ],
+ "maxDiffLines": 10
+}

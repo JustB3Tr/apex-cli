@@ -1,0 +1,7 @@
+{
+ "runId": "flaky-diagnosis__codex__t1__2e07",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "flaky-diagnosis"
+}

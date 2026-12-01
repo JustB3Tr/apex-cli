@@ -1,0 +1,11 @@
+{
+ "anonId": "c263dc1b7db54647",
+ "runId": "feature-contract__apex__t1__it1_5fff",
+ "task": "feature-contract",
+ "trial": 1,
+ "exitCode": 1,
+ "ms": 2841,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

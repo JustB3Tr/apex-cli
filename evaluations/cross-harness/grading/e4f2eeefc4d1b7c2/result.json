@@ -1,0 +1,11 @@
+{
+ "anonId": "e4f2eeefc4d1b7c2",
+ "runId": "refactor-preserve-api__codex__t1__ced6",
+ "task": "refactor-preserve-api",
+ "trial": 1,
+ "exitCode": 1,
+ "ms": 56134,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

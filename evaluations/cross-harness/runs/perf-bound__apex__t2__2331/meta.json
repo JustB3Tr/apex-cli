@@ -1,0 +1,36 @@
+{
+ "runId": "perf-bound__apex__t2__2331",
+ "task": "perf-bound",
+ "harness": "apex",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-12-01T00:42:36.457Z",
+ "ms": 24766,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\perf-bound__apex__t2__2331\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\perf-bound__apex__t2__2331\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "a052c05b3549fb041ced20e2c16a155a1cb2adc3c1833ee75d170adbec905a51",
+ "estimatedCostUSD": 0,
+ "status": " M src/dedupe.js\n?? .apex/\n",
+ "diffLines": 17
+}

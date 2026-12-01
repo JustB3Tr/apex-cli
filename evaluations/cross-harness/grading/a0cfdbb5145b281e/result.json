@@ -1,0 +1,11 @@
+{
+ "anonId": "a0cfdbb5145b281e",
+ "runId": "perf-bound__apex__t3__7c8a",
+ "task": "perf-bound",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 1002,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

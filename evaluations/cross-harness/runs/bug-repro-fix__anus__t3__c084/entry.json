@@ -1,0 +1,7 @@
+{
+ "runId": "bug-repro-fix__anus__t3__c084",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "bug-repro-fix"
+}

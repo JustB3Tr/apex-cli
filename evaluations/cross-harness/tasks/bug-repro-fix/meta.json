@@ -1,0 +1,10 @@
+{
+ "id": "bug-repro-fix",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "src/queue.js"
+ ],
+ "maxDiffLines": 30
+}

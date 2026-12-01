@@ -1,0 +1,11 @@
+{
+ "anonId": "6d2a97bacdea96ae",
+ "runId": "feature-contract__anus__t2__bda6",
+ "task": "feature-contract",
+ "trial": 2,
+ "exitCode": 0,
+ "ms": 15225,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

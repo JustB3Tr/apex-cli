@@ -1,0 +1,34 @@
+{
+ "runId": "refactor-preserve-api__opencode__t1__7909",
+ "task": "refactor-preserve-api",
+ "harness": "opencode",
+ "trial": 1,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-11-30T01:59:20.362Z",
+ "ms": 27720,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "opencode v2.4.3",
+ "argv": [
+  "C:\\Users\\brady\\AppData\\Roaming\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe",
+  "run",
+  "--standalone",
+  "--auto",
+  "--format",
+  "json",
+  "--model",
+  "openrouter/baidu/ernie-5.5-flash-preview:free",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "XDG_DATA_HOME",
+  "XDG_CONFIG_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "652d35e5480514fa383d7548d6899c4886b8215928cbf18c883c3fd212858d72",
+ "estimatedCostUSD": 0,
+ "status": " M src/order.js\n M src/user.js\n?? src/email.js\n",
+ "diffLines": 33
+}

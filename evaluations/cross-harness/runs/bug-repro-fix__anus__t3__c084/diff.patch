@@ -1,0 +1,16 @@
+diff --git a/src/queue.js b/src/queue.js
+index db862aa..79c55aa 100644
+--- a/src/queue.js
++++ b/src/queue.js
+@@ -2,7 +2,10 @@ export class Queue {
+   constructor(capacity = 2) { this.items = []; this.capacity = capacity; }
+   push(value) {
+     this.items[this.items.length] = value;
+-    if (this.items.length > this.capacity) this.items.length = this.capacity;
++    if (this.items.length > this.capacity) {
++      const overflow = this.items.length - this.capacity;
++      for (let i = 0; i < overflow; i++) this.items.shift();
++    }
+   }
+   shift() { return this.items.shift(); }
+   peek() { return this.items[0]; }

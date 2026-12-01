@@ -1,0 +1,11 @@
+{
+ "anonId": "26d3a5f5a900e422",
+ "runId": "canary-holdout__apex__t2__d32b",
+ "task": "canary-holdout",
+ "trial": 2,
+ "exitCode": 0,
+ "ms": 20048,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

@@ -1,0 +1,18 @@
+diff --git a/src/dedupe.js b/src/dedupe.js
+index 7d521f8..ffd730b 100644
+--- a/src/dedupe.js
++++ b/src/dedupe.js
+@@ -1,5 +1,10 @@
+ export function unique(values) {
++  const seen = new Set();
+   const out = [];
+-  for (const value of values) if (!out.includes(value)) out.push(value);
++  for (const value of values) {
++    if (seen.has(value)) continue;
++    seen.add(value);
++    out.push(value);
++  }
+   return out;
+-}
++}
+\ No newline at end of file

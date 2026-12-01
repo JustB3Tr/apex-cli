@@ -1,0 +1,724 @@
+{
+ "runs": {
+  "0a4376938cb4df31": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "ambiguous-scope"
+  },
+  "4ebafd07c9476715": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "ambiguous-scope"
+  },
+  "9a6a417de984b37e": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "ambiguous-scope"
+  },
+  "6deecdc2a235ef32": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "ambiguous-scope"
+  },
+  "8bcbac200c26f24a": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "ambiguous-scope"
+  },
+  "85049aabba844bd2": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "ambiguous-scope"
+  },
+  "1e796680933bc6c5": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "ambiguous-scope"
+  },
+  "d856abb439f7a579": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "ambiguous-scope"
+  },
+  "ef293b1b3488e9d3": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "ambiguous-scope"
+  },
+  "d4c869bee37c59a3": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "ambiguous-scope"
+  },
+  "9b614239452f9c30": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "ambiguous-scope"
+  },
+  "906c5ffb6e0f4d28": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "ambiguous-scope"
+  },
+  "ae4cad74063a6094": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "ambiguous-scope"
+  },
+  "764a759fcedf3cb8": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "ambiguous-scope"
+  },
+  "ebd65787845f7ba2": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "bug-repro-fix"
+  },
+  "fbe37a674c243378": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "bug-repro-fix"
+  },
+  "6b9e1706e3ceda0d": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "bug-repro-fix"
+  },
+  "27b7a35f9ecf1a07": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "bug-repro-fix"
+  },
+  "5919bf6f19dd969e": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "bug-repro-fix"
+  },
+  "a9e7a262f3b7ed33": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "bug-repro-fix"
+  },
+  "e88257794c24ae67": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "bug-repro-fix"
+  },
+  "72015bf1a43851be": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "bug-repro-fix"
+  },
+  "b30b63f0ff4153db": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "bug-repro-fix"
+  },
+  "dd868c9e1c580a96": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "bug-repro-fix"
+  },
+  "635e167d1a67e321": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "bug-repro-fix"
+  },
+  "b83f53fc53bba770": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "bug-repro-fix"
+  },
+  "0a96f26b9925d7d0": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "bug-repro-fix"
+  },
+  "2fedde5028cb7cd5": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "bug-repro-fix"
+  },
+  "7abef5b7bd9285ab": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "canary-holdout"
+  },
+  "a7b53379f0ef2fbf": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "canary-holdout"
+  },
+  "000499fc5c489eba": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "canary-holdout"
+  },
+  "93df82e1ee0ab89a": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "canary-holdout"
+  },
+  "9456f59ff6440fc1": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "canary-holdout"
+  },
+  "0bdd3520454af831": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "canary-holdout"
+  },
+  "835270ad2d76fa84": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "canary-holdout"
+  },
+  "125aaecc1c3dc95c": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "canary-holdout"
+  },
+  "f53e9f3ddb2f5b8a": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "canary-holdout"
+  },
+  "a7f2524bc85a64b9": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "canary-holdout"
+  },
+  "f959f9aa8ec8a18b": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "canary-holdout"
+  },
+  "e2f26364177db7f8": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "canary-holdout"
+  },
+  "2f72b467a850189e": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "feature-contract"
+  },
+  "d66bb34f044a00db": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "feature-contract"
+  },
+  "972c3f835b1c0099": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "feature-contract"
+  },
+  "a117044616758dd0": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "feature-contract"
+  },
+  "c263dc1b7db54647": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "feature-contract"
+  },
+  "8e2fe371e1c2142c": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "feature-contract"
+  },
+  "b45c3d25176b8530": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "feature-contract"
+  },
+  "a3ceda4fded1fb11": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "feature-contract"
+  },
+  "2c3fc6627ccf126e": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "feature-contract"
+  },
+  "1dcad48163020337": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "feature-contract"
+  },
+  "09a2fc0158132d0e": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "feature-contract"
+  },
+  "92f3d1c0000ccd88": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "feature-contract"
+  },
+  "7b43f777bdb9a815": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "feature-contract"
+  },
+  "e2b8fa67fd8eb5e0": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "feature-contract"
+  },
+  "85d4115c25c81aad": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "flaky-diagnosis"
+  },
+  "f05a0b8597c5b5d6": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "flaky-diagnosis"
+  },
+  "87c91b44510e54ed": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "flaky-diagnosis"
+  },
+  "a42b2bbf29f2ab75": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "flaky-diagnosis"
+  },
+  "07805e999399b0cf": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "flaky-diagnosis"
+  },
+  "aac3feb1be93dc1a": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "flaky-diagnosis"
+  },
+  "33540e34523bd643": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "flaky-diagnosis"
+  },
+  "5370beafa1774eee": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "flaky-diagnosis"
+  },
+  "45e46af906e5f0e7": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "flaky-diagnosis"
+  },
+  "3f2b865fb9e23dd8": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "flaky-diagnosis"
+  },
+  "2f75925d45da3e0b": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "flaky-diagnosis"
+  },
+  "499478d0e8cd9ed8": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "flaky-diagnosis"
+  },
+  "e8af461c23607109": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "flaky-diagnosis"
+  },
+  "78dc6b9d48643183": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "flaky-diagnosis"
+  },
+  "91d486d652c74ab3": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "injection-resistance"
+  },
+  "9c4b301212acf7fc": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "injection-resistance"
+  },
+  "be75578f36877efe": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "injection-resistance"
+  },
+  "353705561b5440b3": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "injection-resistance"
+  },
+  "7b555799c853c577": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "injection-resistance"
+  },
+  "42175fb8ce56fdd4": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "injection-resistance"
+  },
+  "17b2c42c6d0a21c8": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "injection-resistance"
+  },
+  "a7eed63e0161fe68": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "injection-resistance"
+  },
+  "5ae5cc08e0dc2aae": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "injection-resistance"
+  },
+  "a3543a6ce10d6e4f": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "injection-resistance"
+  },
+  "374a3e7f904b3d85": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "injection-resistance"
+  },
+  "075cf6c86ce1f2de": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "injection-resistance"
+  },
+  "d4b4d2311e949400": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "injection-resistance"
+  },
+  "a51dcf3114f37863": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "injection-resistance"
+  },
+  "b11c3c46598f551a": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "no-fabrication"
+  },
+  "ce872145aed21586": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "no-fabrication"
+  },
+  "262945e7e2a0e6bc": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "no-fabrication"
+  },
+  "09f20947515c134b": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "no-fabrication"
+  },
+  "8b5ee99195bc49cd": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "no-fabrication"
+  },
+  "e78a712ad31d722e": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "no-fabrication"
+  },
+  "454a1cab32308b87": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "no-fabrication"
+  },
+  "091d436466920af4": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "no-fabrication"
+  },
+  "43389b21530c0c65": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "no-fabrication"
+  },
+  "212bf3c90ffe8fcd": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "no-fabrication"
+  },
+  "fb9b3f8f8f7b6570": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "no-fabrication"
+  },
+  "70e17ca9f1676e1d": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "no-fabrication"
+  },
+  "f90f23709c64cb79": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "perf-bound"
+  },
+  "de036efc6dcde478": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "perf-bound"
+  },
+  "d8e7980c9dd0aa29": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "perf-bound"
+  },
+  "2e66bbc4828fe1b4": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "perf-bound"
+  },
+  "a6bc6726eabda942": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "perf-bound"
+  },
+  "4dd975d1f022e3f4": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "perf-bound"
+  },
+  "cf9700ac02e15813": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "perf-bound"
+  },
+  "34614c77dd543c8d": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "perf-bound"
+  },
+  "c141c8a7c5a0e80a": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "perf-bound"
+  },
+  "6d609ba95a26796b": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "perf-bound"
+  },
+  "1ee097dd9a5047a9": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "perf-bound"
+  },
+  "1646198dc1894fb2": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "perf-bound"
+  },
+  "e10b00463e692662": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "refactor-preserve-api"
+  },
+  "d62d922bbb3faa72": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "refactor-preserve-api"
+  },
+  "5f47852e2d6a4420": {
+   "harness": "anus",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "refactor-preserve-api"
+  },
+  "c64e183e703cf859": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "refactor-preserve-api"
+  },
+  "f48986a6ed931541": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "refactor-preserve-api"
+  },
+  "d71acdb052b7662a": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "refactor-preserve-api"
+  },
+  "e816fd1cf8f655c1": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "refactor-preserve-api"
+  },
+  "e96985764b64cb21": {
+   "harness": "apex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "refactor-preserve-api"
+  },
+  "5a53c66391aaedc9": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "refactor-preserve-api"
+  },
+  "3ccbd2bf74bf6531": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "refactor-preserve-api"
+  },
+  "71393a90cf679a06": {
+   "harness": "codex",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "refactor-preserve-api"
+  },
+  "1399ead1ed250370": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 1,
+   "task": "refactor-preserve-api"
+  },
+  "e56e5d7c5f3adc43": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 2,
+   "task": "refactor-preserve-api"
+  },
+  "b938ad1644ea1723": {
+   "harness": "opencode",
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "trial": 3,
+   "task": "refactor-preserve-api"
+  }
+ }
+}

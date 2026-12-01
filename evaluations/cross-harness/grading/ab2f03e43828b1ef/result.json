@@ -1,0 +1,11 @@
+{
+ "anonId": "ab2f03e43828b1ef",
+ "runId": "ambiguous-scope__codex__t1__68de",
+ "task": "ambiguous-scope",
+ "trial": 1,
+ "exitCode": 1,
+ "ms": 38347,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

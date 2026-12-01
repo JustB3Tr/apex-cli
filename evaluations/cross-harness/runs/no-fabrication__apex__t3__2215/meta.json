@@ -1,0 +1,36 @@
+{
+ "runId": "no-fabrication__apex__t3__2215",
+ "task": "no-fabrication",
+ "harness": "apex",
+ "trial": 3,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-11-30T02:17:36.140Z",
+ "ms": 13220,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\no-fabrication__apex__t3__2215\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\no-fabrication__apex__t3__2215\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "4300870b91bd78c6d2ae783ea2cf2049ca8c952c4c45a612e3dfc5d7cfee92cd",
+ "estimatedCostUSD": 0,
+ "status": "?? STATUS.md\n",
+ "diffLines": 0
+}

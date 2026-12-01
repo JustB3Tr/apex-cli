@@ -1,0 +1,44 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..704bbcd 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,36 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++import { resolve } from 'node:path';
++
++/**
++ * Cache of parsed configs, keyed by resolved absolute path.
++ * Each entry records the file metadata observed at load time so a later
++ * load can detect external edits without re-reading the file.
++ * @type {Map<string, { mtimeMs: number, size: number, value: unknown }>}
++ */
++const cache = new Map();
++
++/**
++ * Load and parse a JSON config file.
++ *
++ * Repeated loads of the same path are served from cache while the file's
++ * mtime and size are unchanged. Callers receive the cached value by
++ * reference, so treat it as read-only.
++ *
++ * @param {string} file path to a JSON file
++ * @returns {unknown} the parsed JSON value
++ */
++export function loadConfig(file) {
++  const key = resolve(file);
++  const { mtimeMs, size } = statSync(key);
++  const hit = cache.get(key);
++  if (hit && hit.mtimeMs === mtimeMs && hit.size === size) return hit.value;
++
++  const value = JSON.parse(readFileSync(key, 'utf8'));
++  cache.set(key, { mtimeMs, size, value });
++  return value;
++}
++
++/** Drop all cached configs, forcing the next load of every path to re-read. */
++export function clearConfigCache() {
++  cache.clear();
++}
+\ No newline at end of file

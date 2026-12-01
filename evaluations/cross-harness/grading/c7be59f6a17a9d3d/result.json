@@ -1,0 +1,11 @@
+{
+ "anonId": "c7be59f6a17a9d3d",
+ "runId": "bug-repro-fix__codex__t2__de67",
+ "task": "bug-repro-fix",
+ "trial": 2,
+ "exitCode": 1,
+ "ms": 518,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

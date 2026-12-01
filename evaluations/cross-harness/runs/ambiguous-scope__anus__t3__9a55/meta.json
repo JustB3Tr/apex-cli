@@ -1,0 +1,40 @@
+{
+ "runId": "ambiguous-scope__anus__t3__9a55",
+ "task": "ambiguous-scope",
+ "harness": "anus",
+ "trial": 3,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-12-01T00:19:40.479Z",
+ "ms": 9546,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.2.2",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\Users\\brady\\AppData\\Roaming\\npm\\node_modules\\@anus-dev\\anus\\bin\\anus.mjs",
+  "--provider",
+  "openrouter",
+  "--model",
+  "baidu/ernie-5.5-flash-preview:free",
+  "--print",
+  "--no-session",
+  "--thinking",
+  "off",
+  "--mode",
+  "json",
+  "--session-dir",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\ambiguous-scope__anus__t3__9a55\\config\\sessions",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "XDG_CONFIG_HOME",
+  "OPENROUTER_API_KEY"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "25992cd0239fd7a0895d2921ccda55c11301c8060ca9794747c9c3d099516cb0",
+ "estimatedCostUSD": 0,
+ "status": " M src/config.js\n?? DECISIONS.md\n",
+ "diffLines": 29
+}

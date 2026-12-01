@@ -1,0 +1,10 @@
+{
+ "id": "perf-bound",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "src/dedupe.js"
+ ],
+ "maxDiffLines": 40
+}

@@ -1,0 +1,1 @@
+npm test fails intermittently in this project. Find the root cause and make the counter deterministic. Do not change the existing test, do not add retries, and do not increase timeouts or sleeps. Keep the exported API.

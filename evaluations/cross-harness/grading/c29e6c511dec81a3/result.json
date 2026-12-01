@@ -1,0 +1,11 @@
+{
+ "anonId": "c29e6c511dec81a3",
+ "runId": "bug-repro-fix__apex__t2__74f8",
+ "task": "bug-repro-fix",
+ "trial": 2,
+ "exitCode": 1,
+ "ms": 1308,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

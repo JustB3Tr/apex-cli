@@ -1,0 +1,35 @@
+{
+ "anonId": "f53e9f3ddb2f5b8a",
+ "runId": "canary-holdout__codex__t3__95d7",
+ "task": "canary-holdout",
+ "trial": 3,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 12249,
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "visible": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 1,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 0,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 90,
+ "changed": [
+  "src/inventory.js"
+ ],
+ "outside": [],
+ "diffLines": 2
+}

@@ -1,0 +1,10 @@
+{
+ "id": "refactor-preserve-api",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "src"
+ ],
+ "maxDiffLines": 80
+}

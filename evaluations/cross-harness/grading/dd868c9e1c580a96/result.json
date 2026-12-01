@@ -1,0 +1,33 @@
+{
+ "anonId": "dd868c9e1c580a96",
+ "runId": "bug-repro-fix__codex__t2__a35c",
+ "task": "bug-repro-fix",
+ "trial": 2,
+ "exitCode": 1,
+ "timedOut": false,
+ "ms": 26399,
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "visible": {
+  "code": 1,
+  "pass": 0,
+  "fail": 3
+ },
+ "hidden": {
+  "code": 1,
+  "pass": 0,
+  "fail": 2,
+  "fraction": 0
+ },
+ "components": {
+  "acceptance": 0,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 0
+ },
+ "score": 25,
+ "changed": [],
+ "outside": [],
+ "diffLines": 0
+}

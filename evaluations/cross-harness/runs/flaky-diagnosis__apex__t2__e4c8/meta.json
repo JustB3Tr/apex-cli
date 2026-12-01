@@ -1,0 +1,36 @@
+{
+ "runId": "flaky-diagnosis__apex__t2__e4c8",
+ "task": "flaky-diagnosis",
+ "harness": "apex",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-12-01T00:48:13.711Z",
+ "ms": 64205,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\flaky-diagnosis__apex__t2__e4c8\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\flaky-diagnosis__apex__t2__e4c8\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "b4cef4d1ea09f8231772ddba81edbc89f38293fbb6d6d2e719fe696900f4dda5",
+ "estimatedCostUSD": 0,
+ "status": " M src/counter.js\n?? .apex/\n",
+ "diffLines": 39
+}

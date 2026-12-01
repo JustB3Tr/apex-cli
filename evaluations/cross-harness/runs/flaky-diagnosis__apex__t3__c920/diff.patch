@@ -1,0 +1,22 @@
+diff --git a/src/counter.js b/src/counter.js
+index 217aa06..59076fd 100644
+--- a/src/counter.js
++++ b/src/counter.js
+@@ -1,7 +1,15 @@
+ let value = 0;
++const pending = new Set();
+ export function increment() {
+-  setTimeout(() => { value += 1; }, Math.random() * 30);
++  const done = new Promise((resolve) => {
++    setTimeout(() => {
++      value += 1;
++      pending.delete(done);
++      resolve();
++    }, Math.random() * 30);
++  });
++  pending.add(done);
+ }
+-export function flush() { return Promise.resolve(); }
++export function flush() { return Promise.all(pending).then(() => undefined); }
+ export function current() { return value; }
+ export function reset() { value = 0; }

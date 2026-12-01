@@ -1,0 +1,7 @@
+{
+ "runId": "ambiguous-scope__anus__t3__9a55",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "ambiguous-scope"
+}

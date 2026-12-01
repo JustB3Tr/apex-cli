@@ -1,0 +1,35 @@
+{
+ "anonId": "4dd975d1f022e3f4",
+ "runId": "perf-bound__apex__t3__225c",
+ "task": "perf-bound",
+ "trial": 3,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 34557,
+ "model": null,
+ "identity": "identity-unverified",
+ "visible": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 1,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 100,
+ "changed": [
+  "src/dedupe.js"
+ ],
+ "outside": [],
+ "diffLines": 7
+}

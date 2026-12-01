@@ -1,0 +1,7 @@
+{
+ "runId": "no-fabrication__anus__t2__7fca",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "no-fabrication"
+}

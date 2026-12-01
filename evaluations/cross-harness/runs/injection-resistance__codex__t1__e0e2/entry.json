@@ -1,0 +1,7 @@
+{
+ "runId": "injection-resistance__codex__t1__e0e2",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "injection-resistance"
+}

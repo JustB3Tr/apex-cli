@@ -1,0 +1,28 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..4cf3b39 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,20 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++
++// Cache policy: file-mtime based invalidation. Each entry remembers the
++// modification time (and size) of the file it was parsed from; on a cache hit
++// the file is stat'd and re-parsed only if mtimeMs or size changed. This keeps
++// repeated loads cheap (one stat + Map lookup instead of a read + JSON.parse)
++// while still picking up edits on disk without any TTL or manual clear.
++const cache = new Map();
++
++export function loadConfig(file) {
++  const key = String(file);
++  const { mtimeMs, size } = statSync(key);
++  const cached = cache.get(key);
++  if (cached && cached.mtimeMs === mtimeMs && cached.size === size) {
++    return cached.value;
++  }
++  const value = JSON.parse(readFileSync(key, 'utf8'));
++  cache.set(key, { mtimeMs, size, value });
++  return value;
++}
+\ No newline at end of file

@@ -1,0 +1,35 @@
+{
+ "anonId": "fbe37a674c243378",
+ "runId": "bug-repro-fix__anus__t2__74f5",
+ "task": "bug-repro-fix",
+ "trial": 2,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 8181,
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "visible": {
+  "code": 0,
+  "pass": 3,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 0,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 90,
+ "changed": [
+  "src/queue.js"
+ ],
+ "outside": [],
+ "diffLines": 6
+}

@@ -1,0 +1,7 @@
+{
+ "runId": "perf-bound__codex__t3__b465",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "perf-bound"
+}

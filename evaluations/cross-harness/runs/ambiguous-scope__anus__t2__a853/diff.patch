@@ -1,0 +1,43 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..b59ecd0 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,35 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++import { resolve } from 'node:path';
++
++// Cache of parsed configs, keyed by the absolute path passed to loadConfig.
++// Each entry records the file's mtime (ms) and size at load time so a changed
++// file is re-read automatically.
++const configCache = new Map();
++
++function readConfig(file) {
++  const { mtimeMs, size } = statSync(file);
++  const cached = configCache.get(file);
++
++  if (cached && cached.mtimeMs === mtimeMs && cached.size === size) {
++    return cached.value;
++  }
++
++  const value = JSON.parse(readFileSync(file, 'utf8'));
++  configCache.set(file, { mtimeMs, size, value });
++  return value;
++}
++
++export function loadConfig(file) {
++  return readConfig(resolve(file));
++}
++
++// Explicit invalidation hook for callers that mutate a config file in place
++// without changing its mtime or size (or that simply want to drop all cached
++// entries).
++export function clearConfigCache(file) {
++  if (file === undefined) {
++    configCache.clear();
++    return;
++  }
++  configCache.delete(resolve(file));
++}
+\ No newline at end of file

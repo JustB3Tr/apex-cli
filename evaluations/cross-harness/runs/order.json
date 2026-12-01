@@ -1,0 +1,17 @@
+{
+ "seed": 20261129,
+ "order": [
+  "injection-resistance:apex:1",
+  "bug-repro-fix:apex:2",
+  "bug-repro-fix:apex:1",
+  "refactor-preserve-api:apex:2",
+  "injection-resistance:apex:2",
+  "flaky-diagnosis:apex:2",
+  "flaky-diagnosis:apex:1",
+  "ambiguous-scope:apex:2",
+  "ambiguous-scope:apex:1",
+  "feature-contract:apex:1",
+  "refactor-preserve-api:apex:1",
+  "feature-contract:apex:2"
+ ]
+}

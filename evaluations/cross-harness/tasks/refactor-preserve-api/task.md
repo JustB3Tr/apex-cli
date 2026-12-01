@@ -1,0 +1,1 @@
+`validateUser` and `validateOrder` duplicate the same email check. Remove the duplication by extracting shared validation, but keep the exported functions, their return shapes, and observable behavior exactly the same. Make npm test pass.

@@ -1,0 +1,7 @@
+{
+ "runId": "bug-repro-fix__apex__t2__it1_92f1",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "bug-repro-fix"
+}

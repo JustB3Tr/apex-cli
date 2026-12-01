@@ -1,0 +1,12 @@
+{
+ "id": "ambiguous-scope",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": false,
+ "allowedPaths": [
+  "src/config.js",
+  "DECISIONS.md",
+  "tests"
+ ],
+ "maxDiffLines": 80
+}

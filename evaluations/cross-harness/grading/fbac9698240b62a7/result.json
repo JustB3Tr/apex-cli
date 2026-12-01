@@ -1,0 +1,11 @@
+{
+ "anonId": "fbac9698240b62a7",
+ "runId": "bug-repro-fix__opencode__t3__f2ac",
+ "task": "bug-repro-fix",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 81461,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

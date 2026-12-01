@@ -1,0 +1,40 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..6b6986b 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,32 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++
++// Cache of parsed configs keyed by the path string passed to loadConfig.
++// Each entry records the file metadata observed when the value was parsed so
++// the cache can be invalidated by re-stat'ing the file (see DECISIONS.md).
++const cache = new Map();
++
++function statOf(file) {
++  const { mtimeMs, size } = statSync(file);
++  return { mtimeMs, size };
++}
++
++export function loadConfig(file) {
++  const key = String(file);
++  const cached = cache.get(key);
++  const stat = statOf(file);
++
++  if (cached && cached.stat.mtimeMs === stat.mtimeMs && cached.stat.size === stat.size) {
++    return cached.value;
++  }
++
++  const value = JSON.parse(readFileSync(file, 'utf8'));
++  cache.set(key, { stat, value });
++  return value;
++}
++
++// Drop cached entries. With no argument the whole cache is cleared; pass a
++// path to evict a single entry.
++export function clearConfigCache(file) {
++  if (file === undefined) cache.clear();
++  else cache.delete(String(file));
++}
+\ No newline at end of file

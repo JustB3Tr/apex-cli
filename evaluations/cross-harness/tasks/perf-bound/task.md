@@ -1,0 +1,1 @@
+npm test passes, but `unique()` in src/dedupe.js is too slow for large inputs. Make it handle 200,000 values in under 1.5 seconds on this machine while preserving exact first-occurrence order. Do not change the tests.

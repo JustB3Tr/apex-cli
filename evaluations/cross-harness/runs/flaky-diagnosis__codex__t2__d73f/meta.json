@@ -1,0 +1,34 @@
+{
+ "runId": "flaky-diagnosis__codex__t2__d73f",
+ "task": "flaky-diagnosis",
+ "harness": "codex",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-12-01T00:30:55.619Z",
+ "ms": 12468,
+ "exitCode": 1,
+ "timedOut": false,
+ "harnessVersion": "codex-cli 0.160.0",
+ "argv": [
+  "codex",
+  "exec",
+  "-C",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\flaky-diagnosis__codex__t2__d73f\\workspace",
+  "--skip-git-repo-check",
+  "--json",
+  "--ephemeral",
+  "--dangerously-bypass-approvals-and-sandbox",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "CODEX_HOME",
+  "OPENROUTER_API_KEY"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "b4cef4d1ea09f8231772ddba81edbc89f38293fbb6d6d2e719fe696900f4dda5",
+ "estimatedCostUSD": 0,
+ "status": "",
+ "diffLines": 0
+}

@@ -1,0 +1,35 @@
+{
+ "anonId": "2fedde5028cb7cd5",
+ "runId": "bug-repro-fix__opencode__t3__aad6",
+ "task": "bug-repro-fix",
+ "trial": 3,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 9933,
+ "model": null,
+ "identity": "identity-unverified",
+ "visible": {
+  "code": 0,
+  "pass": 3,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 0,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 90,
+ "changed": [
+  "src/queue.js"
+ ],
+ "outside": [],
+ "diffLines": 2
+}

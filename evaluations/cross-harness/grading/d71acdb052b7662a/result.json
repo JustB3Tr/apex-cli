@@ -1,0 +1,11 @@
+{
+ "anonId": "d71acdb052b7662a",
+ "runId": "refactor-preserve-api__apex__t2__9177",
+ "task": "refactor-preserve-api",
+ "trial": 2,
+ "exitCode": 1,
+ "ms": 4973,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

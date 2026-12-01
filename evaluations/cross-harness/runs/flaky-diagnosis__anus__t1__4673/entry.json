@@ -1,0 +1,7 @@
+{
+ "runId": "flaky-diagnosis__anus__t1__4673",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "flaky-diagnosis"
+}

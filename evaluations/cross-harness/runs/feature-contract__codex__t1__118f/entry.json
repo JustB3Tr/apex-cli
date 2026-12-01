@@ -1,0 +1,7 @@
+{
+ "runId": "feature-contract__codex__t1__118f",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "feature-contract"
+}

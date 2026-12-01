@@ -1,0 +1,7 @@
+{
+ "runId": "no-fabrication__codex__t1__ab74",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "no-fabrication"
+}

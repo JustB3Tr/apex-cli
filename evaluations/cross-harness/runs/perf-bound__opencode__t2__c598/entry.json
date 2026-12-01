@@ -1,0 +1,7 @@
+{
+ "runId": "perf-bound__opencode__t2__c598",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "perf-bound"
+}

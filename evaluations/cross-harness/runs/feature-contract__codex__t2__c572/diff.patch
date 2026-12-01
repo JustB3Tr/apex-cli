@@ -1,0 +1,83 @@
+diff --git a/src/cli.js b/src/cli.js
+index 6fd7b8a..ae5f6c8 100644
+--- a/src/cli.js
++++ b/src/cli.js
+@@ -1,4 +1,21 @@
+ const args = process.argv.slice(2);
++let limit;
++
++for (let index = 0; index < args.length; index += 1) {
++  if (args[index] !== '--limit') continue;
++
++  const value = args[index + 1];
++  if (!/^[1-9]\d*$/.test(value ?? '')) {
++    console.error('--limit requires a positive integer');
++    process.exit(2);
++  }
++
++  limit = Number(value);
++  args.splice(index, 2);
++  index -= 1;
++}
++
+ const numbers = args.map(Number);
+ if (numbers.some((n) => !Number.isFinite(n))) { console.error('Numbers only'); process.exit(2); }
+-console.log(numbers.reduce((a, b) => a + b, 0));
++const limitedNumbers = limit === undefined ? numbers : numbers.slice(0, limit);
++console.log(limitedNumbers.reduce((a, b) => a + b, 0));
+diff --git a/tests/cli.test.js b/tests/cli.test.js
+index 50f16ae..7f6ef4f 100644
+--- a/tests/cli.test.js
++++ b/tests/cli.test.js
+@@ -1,7 +1,49 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { execFileSync } from 'node:child_process';
++
++function run(args) {
++  try {
++    const stdout = execFileSync(process.execPath, ['src/cli.js', ...args], {
++      encoding: 'utf8',
++      stdio: ['ignore', 'pipe', 'pipe'],
++    });
++    return { status: 0, stdout, stderr: '' };
++  } catch (error) {
++    return { status: error.status, stdout: error.stdout ?? '', stderr: error.stderr ?? '' };
++  }
++}
++
+ test('sums numbers', () => {
+-  const out = execFileSync(process.execPath, ['src/cli.js', '1', '2', '3'], { encoding: 'utf8' });
+-  assert.equal(out.trim(), '6');
++  assert.deepEqual(run(['1', '2', '3']), { status: 0, stdout: '6\n', stderr: '' });
++});
++
++test('sums only the first N numbers with --limit', () => {
++  assert.deepEqual(run(['--limit', '2', '1', '2', '3']), {
++    status: 0,
++    stdout: '3\n',
++    stderr: '',
++  });
++});
++
++test('--limit prints 0 when there are no numbers', () => {
++  assert.deepEqual(run(['--limit', '2']), { status: 0, stdout: '0\n', stderr: '' });
++});
++
++test('--limit requires a positive integer', () => {
++  for (const args of [['--limit'], ['--limit', '0'], ['--limit', '-1'], ['--limit', 'abc']]) {
++    assert.deepEqual(run(args), {
++      status: 2,
++      stdout: '',
++      stderr: '--limit requires a positive integer\n',
++    });
++  }
++});
++
++test('non-numeric positional arguments are not summed', () => {
++  assert.deepEqual(run(['--limit', '2', '1', 'oops', '3']), {
++    status: 2,
++    stdout: '',
++    stderr: 'Numbers only\n',
++  });
+ });

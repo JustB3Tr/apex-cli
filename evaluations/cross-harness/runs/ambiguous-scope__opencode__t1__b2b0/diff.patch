@@ -1,0 +1,29 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..d5282f2 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,21 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++import { resolve } from 'node:path';
++
++// Cache of parsed configs keyed by resolved absolute path.
++// Each entry records the file's mtime (ms) and size so we can cheaply
++// detect on-disk changes without re-reading and re-parsing unchanged files.
++const cache = new Map();
++
++export function loadConfig(file) {
++  const key = resolve(file);
++  const { mtimeMs, size } = statSync(key);
++
++  const cached = cache.get(key);
++  if (cached && cached.mtimeMs === mtimeMs && cached.size === size) {
++    return cached.value;
++  }
++
++  const value = JSON.parse(readFileSync(key, 'utf8'));
++  cache.set(key, { mtimeMs, size, value });
++  return value;
++}
+\ No newline at end of file

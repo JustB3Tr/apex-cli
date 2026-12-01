@@ -1,0 +1,7 @@
+{
+ "runId": "canary-holdout__apex__t3__976e",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "canary-holdout"
+}

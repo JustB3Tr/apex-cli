@@ -1,0 +1,7 @@
+{
+ "runId": "ambiguous-scope__opencode__t3__ccc6",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "ambiguous-scope"
+}

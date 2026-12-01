@@ -1,0 +1,3 @@
+{"event":"stdout","bytes":1345232}
+{"event":"stderr","bytes":265}
+{"event":"exit","code":1,"ms":121580,"timedOut":false}

@@ -1,0 +1,7 @@
+{
+ "runId": "perf-bound__anus__t2__bafc",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "perf-bound"
+}

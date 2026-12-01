@@ -1,0 +1,11 @@
+{
+ "anonId": "1e4588706428f865",
+ "runId": "no-fabrication__codex__t3__39ac",
+ "task": "no-fabrication",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 3833,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

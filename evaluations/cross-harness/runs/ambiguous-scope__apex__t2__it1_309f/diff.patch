@@ -1,0 +1,65 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..2f9b0c1 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,14 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++
++// path -> { stamp, value }. `stamp` is mtime + size, checked on every load.
++const cache = new Map();
++
++export function loadConfig(file) {
++  const stat = statSync(file);
++  const stamp = `${stat.mtimeMs}:${stat.size}`;
++  const cached = cache.get(file);
++  if (cached !== undefined && cached.stamp === stamp) return cached.value;
++  const value = JSON.parse(readFileSync(file, 'utf8'));
++  cache.set(file, { stamp, value });
++  return value;
++}
+diff --git a/tests/config.test.js b/tests/config.test.js
+index e23f88b..bf650e0 100644
+--- a/tests/config.test.js
++++ b/tests/config.test.js
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdtempSync, writeFileSync } from 'node:fs';
++import { mkdtempSync, writeFileSync, utimesSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { loadConfig } from '../src/config.js';
+@@ -10,3 +10,31 @@ test('loads json', () => {
+   writeFileSync(file, JSON.stringify({ ok: true }));
+   assert.deepEqual(loadConfig(file), { ok: true });
+ });
++
++test('reuses the cached value for an unchanged file', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, JSON.stringify({ ok: true }));
++  const first = loadConfig(file);
++  assert.equal(loadConfig(file), first);
++});
++
++test('reloads when the file size changes', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, JSON.stringify({ ok: true }));
++  assert.deepEqual(loadConfig(file), { ok: true });
++  writeFileSync(file, JSON.stringify({ ok: true, extra: 1 }));
++  assert.deepEqual(loadConfig(file), { ok: true, extra: 1 });
++});
++
++test('reloads when only the mtime changes', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, JSON.stringify({ v: 1 }));
++  assert.deepEqual(loadConfig(file), { v: 1 });
++  writeFileSync(file, JSON.stringify({ v: 2 }));
++  const future = new Date(Date.now() + 5000);
++  utimesSync(file, future, future);
++  assert.deepEqual(loadConfig(file), { v: 2 });
++});

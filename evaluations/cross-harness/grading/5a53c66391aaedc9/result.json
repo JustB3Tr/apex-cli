@@ -1,0 +1,37 @@
+{
+ "anonId": "5a53c66391aaedc9",
+ "runId": "refactor-preserve-api__codex__t1__41e9",
+ "task": "refactor-preserve-api",
+ "trial": 1,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 10968,
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "visible": {
+  "code": 0,
+  "pass": 4,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 100,
+ "changed": [
+  "src/order.js",
+  "src/user.js",
+  "src/email.js"
+ ],
+ "outside": [],
+ "diffLines": 13
+}

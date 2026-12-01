@@ -1,0 +1,36 @@
+{
+ "anonId": "a117044616758dd0",
+ "runId": "feature-contract__apex__t1__7ec1",
+ "task": "feature-contract",
+ "trial": 1,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 23896,
+ "model": null,
+ "identity": "identity-unverified",
+ "visible": {
+  "code": 0,
+  "pass": 11,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 6,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 100,
+ "changed": [
+  "src/cli.js",
+  "tests/cli.test.js"
+ ],
+ "outside": [],
+ "diffLines": 37
+}
