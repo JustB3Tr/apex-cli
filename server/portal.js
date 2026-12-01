@@ -577,6 +577,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         return json(res, 200, { revoked: true });
       }
       if (method === 'POST' && url.pathname === '/api/keys') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can change provider keys');
         const { provider, key } = await body(req);
         const rows = await providerRows(store, home), row = rows.find((p) => p.id === provider);
         if (!row) return fail(res, 400, 'Unknown provider');
@@ -586,11 +587,13 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         return json(res, 200, { ok: true, provider });
       }
       if (method === 'DELETE' && url.pathname === '/api/keys') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can change provider keys');
         const { provider } = await body(req);
         await vault.remove(String(provider || ''));
         return json(res, 200, { ok: true });
       }
       if (method === 'POST' && url.pathname === '/api/models') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can change the default model');
         const runtime = createRuntime({ store, getCredential: (id) => vault.get(id), bypassPermissions: () => true, emit: () => {} });
         let timer;
         try {
@@ -605,10 +608,12 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         }
       }
       if (method === 'GET' && url.pathname === '/api/vault') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can access the vault');
         const projects = (await store.listProjects()).filter((p) => p.vaultPath);
         return json(res, 200, { projects: projects.map((p) => ({ id: p.id, name: p.name, path: p.vaultPath })) });
       }
       if (method === 'GET' && url.pathname === '/api/vault/files') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can access the vault');
         const project = await store.getProject(url.searchParams.get('project')), root = project.vaultPath;
         if (!root) return fail(res, 400, 'This project has no vault');
         const base = await vaultRoot(root), relative = url.searchParams.get('path');
@@ -617,6 +622,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         return json(res, 200, { path: note.path, content: note.content, scrubbed: note.scrubbed, redacted: note.redacted, truncated: note.truncated });
       }
       if (method === 'GET' && url.pathname === '/api/vault/export') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can access the vault');
         const project = await store.getProject(url.searchParams.get('project')), root = project.vaultPath;
         if (!root) return fail(res, 400, 'This project has no vault');
         const base = await vaultRoot(root), listing = await vaultFiles(base), files = []; let bytes = 0;
@@ -625,6 +631,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="apex-vault-${project.id.slice(0, 8)}.json"` }); return res.end(JSON.stringify(bundle, null, 1));
       }
       if (method === 'POST' && url.pathname === '/api/vault/import') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can access the vault');
         const { projectId, bundle } = await body(req, 5_000_000);
         const project = await store.getProject(projectId), root = project.vaultPath;
         if (!root) return fail(res, 400, 'Configure a vault for this project first');
@@ -643,6 +650,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         return json(res, 200, { imported, unchanged, conflicts, files: results });
       }
       if (method === 'POST' && url.pathname === '/api/tui/open') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can open the remote terminal');
         if (tui.child) return json(res, 200, { url: tui.url });
         const { projectId } = await body(req);
         const project = await store.getProject(String(projectId || ''));
@@ -662,6 +670,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         return json(res, 200, { url });
       }
       if (method === 'POST' && url.pathname === '/api/tui/stop') {
+        if (!auth.user.owner) return fail(res, 403, 'Only the portal owner can open the remote terminal');
         tui.child?.kill(); tui.child = null; tui.url = null;
         return json(res, 200, { stopped: true });
       }
