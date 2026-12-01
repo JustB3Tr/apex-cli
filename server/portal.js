@@ -178,6 +178,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
     for (const response of turn.live) response.write(payload);
     if (event.type === 'done' || event.type === 'failed') { for (const response of turn.live) response.end(); turn.live.clear(); }
   };
+  try { await stat(path.join(WEB, 'landing.html')); } catch { throw Error('Portal UI assets are not included in this CLI package. Run the portal from an APEX source checkout, or host web/ separately.'); }
   const baseAsset = (name) => path.join(WEB, name);
 
   const securityHeaders = { 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src http://127.0.0.1:* http://localhost:*; connect-src 'self'" };

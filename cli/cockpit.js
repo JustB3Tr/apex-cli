@@ -87,7 +87,7 @@ export async function cockpitMain(argv = []) {
     if (req.method === 'GET' && (url.pathname === '/xterm.js' || url.pathname === '/xterm.css')) {
       const name = url.pathname.slice(1), type = name.endsWith('.css') ? 'text/css' : 'text/javascript';
       res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
-      res.end(await readFile(new URL('../web/vendor/' + name, import.meta.url)));
+      res.end(await readFile(new URL('./vendor/' + name, import.meta.url)));
       return;
     }
     if (!authorized(url, req)) { res.writeHead(401, { 'content-type': 'text/plain' }); res.end('Unauthorized. Use the URL printed by apex cockpit.'); return; }
