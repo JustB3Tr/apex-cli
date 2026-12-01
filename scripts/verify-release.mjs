@@ -85,10 +85,12 @@ try{
 }finally{await rm(staging,{recursive:true,force:true});}
 
 evidence.finishedAt=new Date().toISOString();
+evidence.note='Local pre-flight build. npm tarballs are not byte-reproducible, so the published artifact is the one built by the GitHub workflow, not this file.';
 const evidencePath=path.join(root,'artifacts','release',version+'-evidence.json');
 await mkdir(path.dirname(evidencePath),{recursive:true});
 await writeFile(evidencePath,JSON.stringify(evidence,null,2));
 console.log('\nRelease candidate verified: '+evidence.tarball);
 console.log('sha256: '+evidence.tarballSHA256);
 console.log('evidence: '+path.relative(root,evidencePath));
+console.log('This is a local pre-flight build; the published artifact is the GitHub-built one.');
 console.log('Nothing was published. Publishing to npm is a separate, explicit step.');

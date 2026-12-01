@@ -29,6 +29,12 @@ jobs:
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11
+      - run: npm install --global npm@11.21
       - run: npm ci --omit=dev --ignore-scripts
-      - run: npm publish --access public --provenance --ignore-scripts
+      # This registry publishes through a staging queue: the version is staged
+      # here and a human approves it afterwards with proof of presence. The
+      # stage id is printed so that approval can be traced to this run.
+      - name: Stage the publish
+        run: npm stage publish --access public --ignore-scripts
+      - name: Report the staged version
+        run: npm stage list

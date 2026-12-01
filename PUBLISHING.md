@@ -15,6 +15,29 @@ The separate `apex-cli-private` repository remains private.
 
 The workflow uses no stored npm token and makes no paid model requests. Public source and a public registry package make their included code/files visible; private state, `.Codex`, credentials, local profiles and raw test artifacts must remain excluded.
 
+## Staged publishing on this registry
+
+The npm account for `apex-agent-cli` publishes through a staging queue: a
+direct `npm publish` is refused with `E_STAGE_REQUIRED`, and proof of presence
+is deferred to a later approval. npm 11.21 or newer is needed for the
+`stage` commands; do this with a local npm of that version rather than
+changing the machine's global install.
+
+```sh
+npm stage publish path/to/verified-github-artifact.tgz --access public --ignore-scripts
+npm stage list
+npm stage view STAGE_ID
+```
+
+`npm stage publish` returns a stage id. Publishing happens only after a
+human approves that stage, either with `npm stage approve STAGE_ID` (which
+needs that person's proof of presence) or in the npm web UI. Until then the
+registry keeps the version staged and unpublished, and `npm view
+apex-agent-cli version` still shows the previous release.
+
+A staged version is not a publication. Confirm the registry and a fresh
+install after the approval, exactly as below.
+
 ## First registry publication
 
 A first publication requires the intended npm account. Use npm's own web login; never reuse a token pasted into an old chat or put tokens in repository files.
