@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { document } from './document.js';
 import { scrub, digest, portableMessage, privatePath } from './safe-content.js';
 import { scopedPath } from './runtime/files.js';
+import { boundedText } from './http-json.js';
 import { providerCatalog, providerKeyMap } from './runtime/providers.js';
 import { credentialVault } from '../cli/credentials.js';
 import { createRuntime } from './runtime/index.js';
@@ -22,6 +23,17 @@ const DAY = 86400000;
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const now = () => Date.now();
 const clean = (value, max = 4000) => scrub(String(value ?? '')).slice(0, max);
+// Bounded, time-limited JSON fetch for sign-in providers: a hung or hostile IdP
+// can never stall the portal or surface an HTML/parse error to the user.
+async function oauthJson(url, options = {}) {
+  let response;
+  try { response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000), ...options }); }
+  catch { throw Object.assign(Error('Could not reach the sign-in provider'), { status: 502 }); }
+  if (!response.ok) throw Object.assign(Error('The sign-in provider returned HTTP ' + response.status), { status: 502 });
+  const text = await boundedText(response, { maxBytes: 1048576 });
+  try { return JSON.parse(text); }
+  catch { throw Object.assign(Error('The sign-in provider returned an unreadable response'), { status: 502 }); }
+}
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const json = (res, status, value) => { const body = JSON.stringify(value); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(body); };
 const fail = (res, status, message) => json(res, status, { error: message });
@@ -410,10 +422,9 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const known = states.get(url.searchParams.get('state')), code = url.searchParams.get('code');
         states.delete(url.searchParams.get('state'));
         if (!known || known.expiresAt < now() || !code) return fail(res, 400, 'Sign-in expired; try again');
-        const tokenResponse = await fetch('https://github.com/login/oauth/access_token', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ client_id: process.env.APEX_WEB_GITHUB_CLIENT_ID, client_secret: process.env.APEX_WEB_GITHUB_CLIENT_SECRET, code }) });
-        const token = await tokenResponse.json();
+        const token = await oauthJson('https://github.com/login/oauth/access_token', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ client_id: process.env.APEX_WEB_GITHUB_CLIENT_ID, client_secret: process.env.APEX_WEB_GITHUB_CLIENT_SECRET, code }) });
         if (!token.access_token) return fail(res, 401, 'GitHub sign-in failed');
-        const profile = await (await fetch('https://api.github.com/user', { headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/vnd.github+json', 'user-agent': 'apex-portal' } })).json();
+        const profile = await oauthJson('https://api.github.com/user', { headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/vnd.github+json', 'user-agent': 'apex-portal' } });
         const user = await findOrCreateUser(db, { provider: 'github', subject: String(profile.id), email: profile.email || `${profile.login}@users.noreply.github.com`, name: profile.name || profile.login });
         const session = await newSession(db, user.id);
         res.writeHead(302, { location: '/app', 'set-cookie': `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400` }); res.end(); return;
@@ -421,7 +432,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       if (method === 'GET' && url.pathname.startsWith('/auth/oidc/')) {
         const id = url.pathname.split('/').pop(), provider = oauth.oidc.find((p) => p.id === id);
         if (!provider) return fail(res, 501, 'That OIDC provider is not configured');
-        const discovery = await (await fetch(provider.issuer.replace(/\/$/, '') + '/.well-known/openid-configuration')).json();
+        const discovery = await oauthJson(provider.issuer.replace(/\/$/, '') + '/.well-known/openid-configuration');
         if (!discovery.authorization_endpoint || !discovery.token_endpoint) return fail(res, 502, 'OIDC discovery failed');
         const state = randomBytes(20).toString('base64url'); states.set(state, { provider: 'oidc', id, expiresAt: now() + 10 * 60_000, discovery });
         const redirect = encodeURIComponent(origin + '/auth/oidc/callback');
@@ -433,9 +444,9 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         if (!known || known.expiresAt < now() || !code) return fail(res, 400, 'Sign-in expired; try again');
         const provider = oauth.oidc.find((p) => p.id === known.id);
         const form = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: origin + '/auth/oidc/callback', client_id: provider.clientId, client_secret: provider.clientSecret });
-        const tok = await (await fetch(known.discovery.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form })).json();
+        const tok = await oauthJson(known.discovery.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form });
         if (!tok.access_token) return fail(res, 401, 'SSO sign-in failed');
-        const info = await (await fetch(known.discovery.userinfo_endpoint, { headers: { authorization: 'Bearer ' + tok.access_token } })).json();
+        const info = await oauthJson(known.discovery.userinfo_endpoint, { headers: { authorization: 'Bearer ' + tok.access_token } });
         const user = await findOrCreateUser(db, { provider: 'oidc:' + provider.id, subject: String(info.sub || info.email || 'unknown'), email: info.email || '', name: info.name || info.email || 'SSO user' });
         const session = await newSession(db, user.id);
         res.writeHead(302, { location: '/app', 'set-cookie': `${COOKIE}=${session.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400` }); res.end(); return;

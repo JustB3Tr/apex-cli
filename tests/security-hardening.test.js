@@ -40,6 +40,13 @@ test('exportChat redacts a registered secret from the written bundle',()=>scratc
  const text=await readFile(file,'utf8');assert.ok(!text.includes(secret));assert.ok(text.includes('[REDACTED]'));
 }));
 
+test('scrub redacts AWS access keys and JWTs but leaves lookalikes readable',()=>{
+ const aws='AKIAIOSFODNN7EXAMPLE',jwt='eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghij';
+ assert.equal(scrub('key '+aws+' end'),'key [REDACTED] end');
+ assert.equal(scrub('token '+jwt+' end'),'token [REDACTED] end');
+ assert.equal(scrub('ordinary AKIASHORT text stays'),'ordinary AKIASHORT text stays');
+});
+
 test('privatePath still rejects credentials hidden under a plugin folder',()=>{
  assert.equal(privatePath('credentials.txt'),true);
  assert.equal(privatePath('.claude-plugin/credentials.txt'),true);
