@@ -1,5 +1,13 @@
 import {promises as fs} from 'node:fs';import path from 'node:path';import os from 'node:os';import {randomUUID,randomBytes} from 'node:crypto';import {document} from './document.js';
 const collections=['projects','sessions','memory','agents','jobs','requests','events','rooms','evaluations','packs'];
+// Treat two paths as the same project only when the filesystem reports the
+// same non-zero device/inode. Lowercasing alone would merge distinct folders on
+// case-sensitive volumes and would hide a path that has gone stale.
+export async function sameProjectStorage(a,b){
+ const read=async file=>{try{return await fs.stat(file,{bigint:true});}catch(error){if(error.code==='ENOENT'||error.code==='ENOTDIR')return null;throw error;}};
+ const left=await read(a),right=await read(b);
+ return Boolean(left&&right&&left.dev===right.dev&&left.ino===right.ino&&left.ino!==0n);
+}
 export async function createStore(home=process.env.APEX_HOME||path.join(os.homedir(),'.apex-cli')){
  home=path.resolve(home);await fs.mkdir(home,{recursive:true,mode:0o700});
  const validate=s=>{for(const name of collections){if(s[name]===undefined)s[name]=[];if(!Array.isArray(s[name]))throw Error('Invalid '+name);}s.settings||={};return s;};
@@ -12,7 +20,7 @@ export async function createStore(home=process.env.APEX_HOME||path.join(os.homed
   async removeRecord(name,id){known(name);return doc.mutate(s=>{const old=s[name].length;s[name]=s[name].filter(r=>r.id!==id);return old!==s[name].length;});},
   async event({projectId,jobId,type,data={}}){return store.saveRecord('events',{projectId,jobId,type,data,createdAt:stamp()});},
   async listProjects(){return list('projects');},
-  async createProject(input){if(!input.path||!input.name?.trim())throw Error('Project name and absolute folder are required.');const folder=path.resolve(input.path);await fs.mkdir(folder,{recursive:true});const real=await fs.realpath(folder);if(!(await fs.stat(real)).isDirectory())throw Error('Project path is not a directory.');return doc.mutate(s=>{const existing=s.projects.find(p=>p.path.toLowerCase()===real.toLowerCase());if(existing)return existing;const p={id:randomUUID(),name:input.name.trim().slice(0,100),path:real,createdAt:stamp()};s.projects.push(p);return p;});},
+  async createProject(input){if(!input.path||!input.name?.trim())throw Error('Project name and absolute folder are required.');const folder=path.resolve(input.path);await fs.mkdir(folder,{recursive:true});const real=await fs.realpath(folder);if(!(await fs.stat(real)).isDirectory())throw Error('Project path is not a directory.');return doc.mutate(async s=>{const exact=s.projects.find(p=>p.path===real);if(exact)return exact;const folded=real.toLowerCase();for(const p of s.projects){if(typeof p.path!=='string'||p.path===real||p.path.toLowerCase()!==folded)continue;if(await sameProjectStorage(p.path,real))return p;}const p={id:randomUUID(),name:input.name.trim().slice(0,100),path:real,createdAt:stamp()};s.projects.push(p);return p;});},
   async getProject(id){const value=(await list('projects',p=>p.id===id))[0];if(!value)throw Error('Project not found');return value;},
   async updateProject(id,changes){return doc.mutate(s=>{const p=s.projects.find(p=>p.id===id);if(!p)throw Error('Project not found');for(const key of ['vaultPath','repo','sync','contextMode','roomId'])if(Object.hasOwn(changes,key))p[key]=changes[key];return p;});},
   async listSessions(projectId){return (await list('sessions',s=>s.projectId===projectId)).map(({messages,...s})=>({...s,messageCount:messages.length}));},

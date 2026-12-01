@@ -5,6 +5,19 @@ import {assistantReply,completionDiagnostics,responseFailure} from './response.j
 const MAX_BYTES=4*1024*1024,MAX_EVENT_BYTES=256*1024,MAX_CALLS=64,MAX_ARGUMENT_BYTES=200000;
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function invalid(reason){const error=new Error('Invalid model stream: '+reason+'; no automatic retry');error.code='APEX_STREAM_INVALID';error.category='protocol';return error;}
+const substantive=value=>typeof value==='string'?value.length>0:Array.isArray(value)?value.length>0:value!==undefined&&value!==null;
+// A terminal reason may be absent (preserve the previous value) or repeated
+// exactly. Two different reasons are contradictory unless one is a truncation
+// marker that must stay visible for billing and recovery.
+function terminalReason(previous,value,name,truncation=new Set()){
+ if(value===undefined||value===null)return previous;
+ if(typeof value!=='string'||!value)throw invalid('invalid '+name);
+ if(previous===undefined||previous===null)return value;
+ if(previous===value)return previous;
+ if(truncation.has(previous))return previous;
+ if(truncation.has(value))return value;
+ throw invalid('contradictory '+name);
+}
 function index(value){if(!Number.isSafeInteger(value)||value<0||value>=MAX_CALLS)throw invalid('invalid content/tool index');return value;}
 function append(target,key,value){if(value===undefined)return;if(typeof value!=='string')throw invalid('non-text '+key);target[key]=(target[key]||'')+value;if(Buffer.byteLength(target[key])>MAX_ARGUMENT_BYTES&&key==='arguments')throw invalid('tool arguments exceed limit');}
 function argumentsObject(value){if(typeof value!=='string'||Buffer.byteLength(value)>MAX_ARGUMENT_BYTES)throw invalid('invalid tool arguments');let parsed;try{parsed=JSON.parse(value);}catch{throw invalid('incomplete or malformed tool arguments');}if(!object(parsed))throw invalid('tool arguments must be a JSON object');return parsed;}
@@ -48,6 +61,7 @@ async function consumeSSE(response,{signal,maxBytes,maxEventBytes,onEvent}){
 
 function chatAdapter(text,think=async()=>{}){
  let ended=false,finished=false,usage=null,id,model,providerError;const message={role:'assistant',content:''},calls=new Map();let finishReason=null,nativeFinishReason=null;
+ const truncation=new Set(['length']);
  return {
   get usage(){return usage;},
   async event(name,data){
@@ -60,7 +74,7 @@ function chatAdapter(text,think=async()=>{}){
    for(const choice of value.choices){
     if(choice.index!==undefined&&choice.index!==0)throw invalid('multiple completion choices are unsupported');
     const delta=choice.delta||{};if(!object(delta))throw invalid('invalid delta');
-    if(finished&&(delta.content||delta.tool_calls?.length||delta.reasoning_content||delta.reasoning))throw invalid('content after finish reason');
+    if(finished&&(substantive(delta.content)||substantive(delta.tool_calls)||substantive(delta.reasoning_content)||substantive(delta.reasoning)||substantive(delta.refusal)))throw invalid('substantive content after finish reason');
     if(delta.role!==undefined&&delta.role!=='assistant')throw invalid('unexpected message role');
     if(delta.content!==undefined&&delta.content!==null){append(message,'content',delta.content);await text(delta.content);}
     if(delta.reasoning_content!==undefined){append(message,'reasoning_content',delta.reasoning_content);if(typeof delta.reasoning_content==='string')await think(delta.reasoning_content);}
@@ -70,8 +84,9 @@ function chatAdapter(text,think=async()=>{}){
      if(!Array.isArray(delta.tool_calls))throw invalid('invalid tool call delta');
      for(const deltaCall of delta.tool_calls){const n=index(deltaCall.index);let call=calls.get(n);if(!call){call={id:'',type:'function',function:{name:'',arguments:''}};calls.set(n,call);}if(deltaCall.type!==undefined&&deltaCall.type!=='function')throw invalid('unsupported tool call type');append(call,'id',deltaCall.id);append(call.function,'name',deltaCall.function?.name);append(call.function,'arguments',deltaCall.function?.arguments);}
     }
-    if(choice.native_finish_reason!==undefined&&choice.native_finish_reason!==null&&nativeFinishReason!=='length')nativeFinishReason=choice.native_finish_reason;
-    if(choice.finish_reason!==undefined&&choice.finish_reason!==null){if(finishReason!=='length')finishReason=choice.finish_reason;finished=true;}
+    nativeFinishReason=terminalReason(nativeFinishReason,choice.native_finish_reason,'native_finish_reason',truncation);
+    finishReason=terminalReason(finishReason,choice.finish_reason,'finish_reason',truncation);
+    if(finishReason!==null||nativeFinishReason!==null)finished=true;
    }
   },
   finish(){if(!finished)throw invalid('connection ended without a finish reason');if(calls.size)message.tool_calls=[...calls].sort(([a],[b])=>a-b).map(([,call])=>call);return {id,model,...(providerError?{error:providerError}:{}),choices:[{index:0,message,finish_reason:finishReason,native_finish_reason:nativeFinishReason}],usage};}
@@ -98,7 +113,7 @@ function responsesAdapter(text){
 }
 
 function anthropicAdapter(text){
- let message=null,stopped=false,usage=null,finished=false;const blocks=new Map();
+ let message=null,stopped=false,usage=null,finished=false;const blocks=new Map();let stopReason=null;
  return {
   get usage(){return usage;},
   async event(name,data){
@@ -107,10 +122,12 @@ function anthropicAdapter(text){
    if(type==='message_start'){if(message||!object(value.message)||value.message.type!=='message')throw invalid('invalid message_start');message={...value.message,content:[]};usage=value.message.usage??null;return;}
    if(!message)throw invalid('message event before message_start');
    if(type==='content_block_start'){
+    if(finished)throw invalid('content after stop_reason');
     const n=index(value.index);if(blocks.has(n)||!object(value.content_block))throw invalid('invalid content block');
     const block={...value.content_block};blocks.set(n,{block,closed:false,json:''});if(block.type==='text'){if(typeof block.text!=='string')throw invalid('invalid text block');await text(block.text);}return;
    }
    if(type==='content_block_delta'||type==='content_block_stop'){
+    if(finished)throw invalid('content after stop_reason');
     const state=blocks.get(index(value.index));if(!state||state.closed)throw invalid('delta for missing or closed content block');
     if(type==='content_block_stop'){if(state.block.type==='tool_use'&&state.json)state.block.input=argumentsObject(state.json);state.closed=true;return;}
     const delta=value.delta;if(!object(delta))throw invalid('invalid content delta');
@@ -121,7 +138,7 @@ function anthropicAdapter(text){
     else if(delta.type!=='citations_delta')throw invalid('incompatible content delta');
     return;
    }
-   if(type==='message_delta'){Object.assign(message,value.delta||{});if(value.delta?.stop_reason)finished=true;if(value.usage)usage={...(usage||{}),...value.usage};}
+   if(type==='message_delta'){const delta=value.delta;if(delta!==undefined&&!object(delta))throw invalid('invalid message delta');if(delta)Object.assign(message,delta);stopReason=terminalReason(stopReason,delta?.stop_reason,'stop_reason');if(stopReason!==null){message.stop_reason=stopReason;finished=true;}if(value.usage)usage={...(usage||{}),...value.usage};}
    else if(type==='message_stop')stopped=true;
   },
   finish(){if(!stopped||!finished)throw invalid('connection ended before message completion');if([...blocks.values()].some(s=>!s.closed))throw invalid('unclosed content block');message.content=[...blocks].sort(([a],[b])=>a-b).map(([,s])=>s.block);message.usage=usage;return message;}
@@ -129,7 +146,7 @@ function anthropicAdapter(text){
 }
 
 function googleAdapter(text){
- let usage=null,candidate=null,finished=false,promptFeedback;const parts=[],callIDs=new Map();
+ let usage=null,candidate=null,finished=false,promptFeedback;const parts=[],callIDs=new Map();let finishReason=null;
  return {
   get usage(){return usage;},
   async event(name,data){
@@ -145,7 +162,8 @@ function googleAdapter(text){
      if(Object.hasOwn(part,'text')){if(typeof part.text!=='string')throw invalid('invalid Gemini text');if(!part.thought)await text(part.text);}
      parts.push(part);
     }
-    if(item.finishReason){candidate.finishReason=item.finishReason;finished=true;}
+    finishReason=terminalReason(finishReason,item.finishReason,'Gemini finishReason');
+    if(finishReason!==null){candidate.finishReason=finishReason;finished=true;}
    }
   },
   finish(){if(!candidate||!finished)throw invalid('connection ended without Gemini finish reason');return {candidates:[{...candidate,content:{role:'model',parts}}],usageMetadata:usage,promptFeedback};}
@@ -159,7 +177,7 @@ function googleAdapter(text){
 export async function readModelResponse(response,{provider={},onText,onReasoning,signal,maxBytes=MAX_BYTES,maxEventBytes=MAX_EVENT_BYTES}={}){
  if(typeof provider==='string')provider={protocol:provider};
  if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>16*1024*1024||!Number.isSafeInteger(maxEventBytes)||maxEventBytes<1||maxEventBytes>maxBytes)throw Error('Invalid model response byte limits');
- if(!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')){const data=await boundedJSON(response,{maxBytes});if(completionDiagnostics(provider,data).status!=='complete')checked(data,provider);return data;}
+ if(!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')){const data=await boundedJSON(response,{maxBytes,signal});if(completionDiagnostics(provider,data).status!=='complete')checked(data,provider);return data;}
  let partialText='',adapter;
  const text=async value=>{if(!value)return;partialText=(partialText+value).slice(0,16000);if(onText)await onText(value);};
  const think=async value=>{if(!value)return;if(onReasoning)await onReasoning(value);};

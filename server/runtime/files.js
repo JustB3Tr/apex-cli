@@ -77,9 +77,9 @@ export async function filePatch(root,target,{expectedHash,replacements,content}=
  try{
   let before=null;try{if((await stat(p)).size>2000000)throw Error('File exceeds 2MB patch limit');before=await readBoundedFile(p,2000000);}catch(e){if(e.code!=='ENOENT')throw e;}
   if((before===null?null:digest(before))!==expectedHash)throw Object.assign(Error('Source changed or the expected hash is incorrect; no patch applied. Re-read this file and copy its sourceSHA256 before reconsidering the edit.'),{code:'SOURCE_HASH_MISMATCH',recovery:'Read the current file with read_file or read_range, inspect the current content, and use its exact sourceSHA256. Do not overwrite or reuse a guessed hash.'});
-  if(before?.includes(0))throw Error('Patch only UTF-8 text');let oldText='';try{if(before)oldText=new TextDecoder('utf-8',{fatal:true}).decode(before);}catch{throw Error('Patch only UTF-8 text');}
+  const bom=before!==null&&before.length>=3&&before[0]===0xEF&&before[1]===0xBB&&before[2]===0xBF;if(before?.includes(0))throw Error('Patch only UTF-8 text');let oldText='';try{if(before)oldText=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(before);}catch{throw Error('Patch only UTF-8 text');}
   let after;
-  if(content!==undefined){if(typeof content!=='string'||Buffer.byteLength(content)>200000)throw Error('New content exceeds 200KB');if(replacements!==undefined)throw Error('Choose content or replacements');after=content;}
+  if(content!==undefined){if(typeof content!=='string'||Buffer.byteLength(content)>200000)throw Error('New content exceeds 200KB');if(replacements!==undefined)throw Error('Choose content or replacements');after=content;if(bom&&!after.startsWith('\uFEFF'))after='\uFEFF'+after;}
   else{
    if(before===null)throw Error('Creating a file requires content and expectedHash:null');if(!Array.isArray(replacements)||replacements.length<1||replacements.length>20)throw Error('Choose 1-20 exact replacements');after=oldText;
    for(const r of replacements){
