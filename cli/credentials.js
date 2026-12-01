@@ -3,6 +3,7 @@ import {stat,realpath} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {document} from '../server/document.js';
+import {registerSecret} from '../server/safe-content.js';
 import {BUILTIN_PROVIDERS,providerKeyMap} from '../server/runtime/providers.js';
 
 export const KEY_PROVIDERS=providerKeyMap(BUILTIN_PROVIDERS);
@@ -54,7 +55,7 @@ export async function protect(value,decrypt=false,{platform=process.platform,run
  // module discovery, which can hang on hosted Windows under a sanitized env.
  const script=`$ErrorActionPreference='Stop'; $null=[Reflection.Assembly]::Load('System.Security, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a'); $v=[Console]::In.ReadToEnd(); $b=${decrypt?'[Convert]::FromBase64String($v)':'[Text.Encoding]::UTF8.GetBytes($v)'}; $r=[Security.Cryptography.ProtectedData]::${decrypt?'Unprotect':'Protect'}($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write(${decrypt?'[Text.Encoding]::UTF8.GetString($r)':'[Convert]::ToBase64String($r)'})`;
  const result=await runPrivate(run,file,['-NoProfile','-NonInteractive','-Command',script],{input:value,platform});
- if(result.code!==0||!result.stdout)throw failed(decrypt?'decryption':'encryption');return result.stdout;
+ if(result.code!==0||!result.stdout)throw failed(decrypt?'decryption':'encryption');if(decrypt)registerSecret(result.stdout);return result.stdout;
 }
 
 // Apple's interactive parser supports quoted arguments and backslash escaping,
@@ -99,7 +100,7 @@ export function credentialVault(home,{platform=process.platform,run=runCredentia
    await doc.mutate(async data=>{if(platform==='win32'){data.keys[name]={encrypted,...(data.protection!==protection?{protection}:{}),updatedAt:new Date().toISOString()};}
     else{await keychain('set',name,key);data.keys[name]={protection,updatedAt:new Date().toISOString()};}});
   },
-  async get(name){provider(name);const data=await doc.read(),record=data.keys[name];if(!record)return null;assertBackend(data,record);const value=platform==='win32'?await protect(record.encrypted,true,{platform,run,available}):await keychain('get',name);if(value!==null&&!keyValid(value))throw failed('read (invalid stored token)');return value;},
+  async get(name){provider(name);const data=await doc.read(),record=data.keys[name];if(!record)return null;assertBackend(data,record);const value=platform==='win32'?await protect(record.encrypted,true,{platform,run,available}):await keychain('get',name);if(value!==null){if(!keyValid(value))throw failed('read (invalid stored token)');registerSecret(value);}return value;},
   async remove(name){provider(name);await doc.mutate(async data=>{const record=data.keys[name];if(!record)return;assertBackend(data,record);if(platform!=='win32')await keychain('remove',name);delete data.keys[name];});},
   async status(){const data=await doc.read(),storageAvailable=Boolean(protection&&await helper());return Object.entries(providers).map(([name,env])=>({provider:name,saved:Boolean(data.keys[name]),environment:Boolean(process.env[env]),protection:data.keys[name]?data.keys[name].protection||data.protection:null,storageAvailable}));}
  };

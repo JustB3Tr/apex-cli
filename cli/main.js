@@ -52,7 +52,7 @@ import {headerLines,starAnswer,fg,PALETTE,modelLabel} from './look.js';
 import {credentialVault} from './credentials.js';
 import {terminalText} from './output.js';
 import {COLLABORATE_GUIDE} from './setup.js';
-import {autoPermission,commandCatalog,PERMISSIONS} from './permissions.js';
+import {autoPermission,commandCatalog,helpIndex,PERMISSIONS} from './permissions.js';
 import {executeShell,shellTurn,shareShellReceipt} from './shell-command.js';
 
 import {runNative,nativeVersion} from './native.js';
@@ -237,9 +237,11 @@ export function parseArgs(args){
 
 
 
+const FULL_HELP=HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP;
+
 export async function run(args=process.argv.slice(2)){
 
- const options=parseArgs(args);if(options.help){stdout.write(HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP);return;}
+ const options=parseArgs(args);if(options.help){stdout.write(args.includes('full')?FULL_HELP:helpIndex(FULL_HELP));return;}
 
  if(options.version){stdout.write(JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version+'\n');return;}
 
@@ -275,7 +277,7 @@ export async function run(args=process.argv.slice(2)){
 
  const rl=interactive&&!options.json?new (options.plain||process.env.TERM==='dumb'?PlainTerminalUI:TerminalUI)(stdin,stdout):null;
 
- if(rl){rl.commands=commandCatalog(HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP);rl.permissions=permissions;rl.mode=mode;rl.setMotion(settings.motion||rl.motion);}
+ if(rl){rl.commands=commandCatalog(FULL_HELP);rl.permissions=permissions;rl.mode=mode;rl.setMotion(settings.motion||rl.motion);}
 
  const print=(value='')=>rl?rl.write(value):output.write(terminalText(value)+'\n');
  const rendered=value=>rl?rl.write(value,{trusted:true}):print(value);
@@ -460,7 +462,7 @@ export async function run(args=process.argv.slice(2)){
    return runGuide(choice,{ui:rl,store,project:()=>project,session:()=>session,print,command:line=>command(line)});
   }
   if(name==='/palette'){if(!rl)return print('The palette needs an interactive terminal. Use /help for the command list.');return openPalette();}
-  if(name==='/help'||name==='/menu')return print(HELP+FEATURE_HELP+EXTENSION_HELP+REMOTE_HELP+ACCOUNT_HELP+FREE_HELP+CACHE_HELP+WORK_HELP+INSIGHT_HELP+COMMUNITY_HELP+CONTINUITY_HELP+VAULT_GRAPH_HELP+GROUP_HELP+EXPERIMENT_HELP+CONTRACT_HELP+ATTENTION_HELP+INSPECTOR_HELP+MCP_POLICY_HELP);
+  if(name==='/help'||name==='/menu')return print(rest==='full'?FULL_HELP:helpIndex(FULL_HELP));
   if(name==='/collaborate-guide')return print(COLLABORATE_GUIDE);
   if(await vaultCommand.command(name,rest))return;
   if(await continuityCommand.command(name,rest))return;

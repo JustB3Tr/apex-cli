@@ -3,7 +3,7 @@ import {promisify} from 'node:util';
 import {access,readFile,stat,realpath,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {scrub,digest} from './safe-content.js';
+import {cleanText,scrub,digest} from './safe-content.js';
 import {randomUUID} from 'node:crypto';
 const exec=promisify(execFile);
 export async function integrationLogin(service,cwd){const binary=await integrationExecutable(service);return new Promise((resolve,reject)=>{const child=spawn(binary.command,[...binary.prefix,...(service==='github'?['auth','login']:['login'])],{cwd,stdio:'inherit',windowsHide:false,env:{...process.env,NODE_TLS_REJECT_UNAUTHORIZED:'1'}});child.once('error',reject);child.once('exit',code=>resolve(code??1));});}
@@ -19,7 +19,7 @@ export async function integrationExecutable(service){
 export async function runIntegrationCLI(service,args,{cwd,timeout=30000}={}){
  const binary=await integrationExecutable(service);
  try{const r=await exec(binary.command,[...binary.prefix,...args],{cwd,windowsHide:true,timeout,maxBuffer:500000,env:{...process.env,NODE_TLS_REJECT_UNAUTHORIZED:'1',GH_PROMPT_DISABLED:'1',GH_PAGER:'cat',GIT_TERMINAL_PROMPT:'0',VERCEL_TELEMETRY_DISABLED:'1',CI:'1',NO_COLOR:'1'}});return {stdout:scrub(r.stdout),stderr:scrub(r.stderr)};}
- catch(error){throw Error(scrub(error.stderr||error.message).slice(0,1500)+'; no automatic retry or login');}
+ catch(error){throw Error(scrub(cleanText(error.stderr||error.message)).slice(0,1500)+'; no automatic retry or login');}
 }
 const repoName=value=>{if(typeof value!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+$/.test(value))throw Error('Use OWNER/REPOSITORY');return value;};
 const bounded=(value,max=10000)=>{if(typeof value!=='string'||!value.trim()||value.length>max||value.includes('\0'))throw Error('Nonempty bounded text required');return value;};
@@ -34,7 +34,7 @@ export function integrations(store,{run=runIntegrationCLI}={}){
  async function mutate(projectId,service,action,exactTarget,payload,operation){
   const id=randomUUID();await store.transaction(s=>{if(s.events.some(e=>e.projectId===projectId&&e.type==='integration_action'&&e.data.service===service&&['sending','unknown'].includes(e.data.state)))throw Error('Unresolved '+service+' action; inspect/reconcile it before another publication');s.events.push({id,projectId,type:'integration_action',createdAt:new Date().toISOString(),data:{service,action,target:exactTarget,payloadHash:digest(JSON.stringify(payload)),state:'sending',pid:process.pid}});});
   try{const result=await operation();await store.transaction(s=>{const e=s.events.find(e=>e.id===id);e.data.state='complete';e.data.result=result;e.data.completedAt=new Date().toISOString();});return result;}
-  catch(error){await store.transaction(s=>{const e=s.events.find(e=>e.id===id);e.data.state='unknown';e.data.error=scrub(error.message);});throw Error(error.message+' · preserved action '+id+' may have run; no automatic replay');}
+  catch(error){await store.transaction(s=>{const e=s.events.find(e=>e.id===id);e.data.state='unknown';e.data.error=scrub(cleanText(error.message));});throw Error(scrub(cleanText(error.message))+' · preserved action '+id+' may have run; no automatic replay');}
  }
  return {
   async status(projectId){const p=await project(projectId);return {projectId,connected:p.integrations||{},actions:await store.records('events',{projectId,type:'integration_action'}),credentials:'Owned by official CLIs/environment; never copied to APEX'};},

@@ -1,6 +1,7 @@
 import {roomSecrets} from '../server/room-secrets.js';
 import {digest} from '../server/safe-content.js';
 import {contextBudget} from '../server/runtime/context.js';
+import {showPrivateInvitation,invitationWarning} from './room-invitation.js';
 import path from 'node:path';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {randomUUID} from 'node:crypto';import {jobs} from '../server/jobs.js';import {startWorker} from '../server/worker.js';import * as git from '../server/git-project.js';import {localVault,projectVault} from '../server/vault.js';import {retrieveMemory} from '../server/memory.js';import {installPack,validatePack,exportChat,importChat,evaluationCase} from '../server/bundles.js';import {roomClient} from '../server/rooms.js';import {peerPool} from '../server/pool.js';import {portableMessage} from '../server/safe-content.js';import {installPlugin} from '../server/obsidian.js';
 
 export const FEATURE_HELP=`
@@ -92,14 +93,8 @@ export function featureCommands(c){const ledger=jobs(c.store),rooms=c.rooms||roo
 
  async function roomId(){const p=await c.store.getProject(c.project().id);if(!p.roomId)throw Error('Create or join a room first');return p.roomId;}
 
- async function invitationPopup(invitation){
-  let copied=false;
-  for(;;){const action=await c.ui.dialog({title:'Copy private invitation',description:copied?'Copied. Send it privately. Your friend opens /room join and presses F7. The invitation works once.':'Choose Copy invitation or press F6. Send it privately to your friend, who opens /room join and presses F7. It grants access to shared room history.',copyValue:invitation,items:[{value:'copy',label:'Copy invitation'},{value:true,label:'Done'}]});
-   if(action!=='copy')return;
-   try{await c.ui.clipboard.write(invitation);copied=true;}catch{throw Error('System clipboard unavailable. Use /room invite from a normal local terminal with clipboard support.');}
-  }
- }
- const roomConfirm=async(title,description)=>c.ui?await c.ui.dialog({title,description,items:[{value:false,label:'Cancel'},{value:true,label:'Continue'}]})===true:c.confirm(title+' '+description);
+ const invitationPopup=invitation=>showPrivateInvitation(c.ui,invitation);
+ const roomConfirm=async(title,description)=>{if(title==='Create a private invitation?'&&(!c.ui||c.ui.plain))description=invitationWarning(true);return c.ui?await c.ui.dialog({title,description,items:[{value:false,label:'Cancel'},{value:true,label:'Continue'}]})===true:c.confirm(title+' '+description);};
  const writeGuard=()=>{if(c.mode()==='plan')throw Error('Plan mode blocks this action. Switch with /build first.');};
 
  async function command(name,rest){const p=c.project(),s=c.session(),[action,arg]=split(rest);

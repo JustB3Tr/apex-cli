@@ -1,7 +1,7 @@
 import {opendir,stat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {privatePath,digest,scrub} from './safe-content.js';
-import {scopedPath,fileReadRange,readBoundedFile} from './runtime/files.js';
+import {scopedPath,fileReadRange,readBoundedFile,vaultGuard,refuseVaultPath} from './runtime/files.js';
 
 const LIMITS={files:3000,entries:16000,bytes:16000000,fileBytes:512000};
 const generated=new Set(['dist','build','coverage','.next','.cache','vendor','__pycache__','.venv','venv']);
@@ -17,10 +17,11 @@ const lexicalWarning='Lightweight lexical declarations/imports only. Not a parse
 
 // Every call is bounded. Fixed generated/private folders and all symlinks are
 // excluded; .gitignore rules are not evaluated. Index metadata is advisory.
-export function repositoryTools(root){
+export function repositoryTools(root,vaultOptions={}){
  const cache=new Map();let indexing=null;
  async function walk(target='.'){
   const base=await realpath(root),start=await scopedPath(base,target),rows=[],visited=new Set(),metrics={entries:0,files:0,skipped:0,truncated:false};if(privatePath(path.relative(base,start)))throw Error('Sensitive repository path');
+  const guard=await vaultGuard(base,vaultOptions);refuseVaultPath(guard,start);
   async function visit(current){
    if(metrics.entries>=LIMITS.entries||rows.length>=LIMITS.files){metrics.truncated=true;return;}
    let canonical;try{canonical=await scopedPath(base,current);}catch{metrics.skipped++;return;}
@@ -33,7 +34,8 @@ export function repositoryTools(root){
    for(const item of entries){
     const logical=path.join(canonical,item.name),relative=path.relative(base,logical);
     if(item.isSymbolicLink()||privatePath(relative)||(item.isDirectory()&&generated.has(item.name))){metrics.skipped++;continue;}
-    if(rows.length>=LIMITS.files){metrics.truncated=true;break;}
+    if(guard?.inside(logical)){metrics.skipped++;continue;}
+     if(rows.length>=LIMITS.files){metrics.truncated=true;break;}
     await visit(logical);
    }
   }
@@ -105,7 +107,7 @@ export function repositoryTools(root){
   return {declared,detectedPackageManagers:managers,conflictingLockfiles:managers.length>1,sources,verification:'Read-only declarations, not executed or verified. No lifecycle scripts, Git filters, or project code were run.'};
  }
  async function instructions({path:target='.',maxChars=12000}={}){
-  if(!Number.isSafeInteger(maxChars)||maxChars<1||maxChars>24000)throw Error('Use maxChars 1-24000');const base=await realpath(root),resolved=await scopedPath(base,target,{write:true});if(privatePath(path.relative(base,resolved)))throw Error('Sensitive instruction scope');
+  if(!Number.isSafeInteger(maxChars)||maxChars<1||maxChars>24000)throw Error('Use maxChars 1-24000');const base=await realpath(root),resolved=await scopedPath(base,target,{write:true});if(privatePath(path.relative(base,resolved)))throw Error('Sensitive instruction scope');refuseVaultPath(await vaultGuard(base,vaultOptions),resolved);
   let dir;try{dir=(await stat(resolved)).isDirectory()?resolved:path.dirname(resolved);}catch(e){if(e.code!=='ENOENT')throw e;dir=path.dirname(resolved);}
   const relative=path.relative(base,dir),segments=relative?relative.split(path.sep):[],folders=[base];for(const segment of segments)folders.push(path.join(folders.at(-1),segment));const documents=[];let used=0,truncated=false;
   for(const folder of folders)for(const name of ['AGENTS.md','CLAUDE.md']){

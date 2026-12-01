@@ -1,13 +1,15 @@
 // APEX web portal: landing, local sign-in, chats, keys, vault, share links and remote TUI.
 import http from 'node:http';
 import path from 'node:path';
-import { readFile, writeFile, mkdir, readdir, stat } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { readFile, mkdir, readdir, stat, lstat, realpath, open } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { document } from './document.js';
-import { scrub, digest, portableMessage } from './safe-content.js';
+import { scrub, digest, portableMessage, privatePath } from './safe-content.js';
+import { scopedPath } from './runtime/files.js';
 import { providerCatalog, providerKeyMap } from './runtime/providers.js';
 import { credentialVault } from '../cli/credentials.js';
 import { createRuntime } from './runtime/index.js';
@@ -29,10 +31,11 @@ function cookies(req) {
 }
 
 async function body(req, limit = 1_000_000) {
-  let text = '', size = 0;
-  for await (const chunk of req) { size += chunk.length; if (size > limit) throw Object.assign(Error('Request too large'), { status: 413 }); text += chunk; }
-  if (!text) return {};
-  try { return JSON.parse(text); } catch { throw Object.assign(Error('Expected JSON body'), { status: 400 }); }
+  const chunks = []; let size = 0;
+  for await (const chunk of req) { size += chunk.length; if (size > limit) throw Object.assign(Error('Request too large'), { status: 413 }); chunks.push(chunk); }
+  if (!size) return {};
+  // Decode only after joining the buffers: a UTF-8 character may cross HTTP chunks.
+  try { return JSON.parse(Buffer.concat(chunks, size).toString('utf8')); } catch { throw Object.assign(Error('Expected JSON body'), { status: 400 }); }
 }
 
 function portalDb(home) { return document(path.join(home, 'portal.json'), { version: 1, users: [], sessions: [], shares: [], invites: [] }); }
@@ -136,32 +139,184 @@ function providerCards(rows) {
   return rows.map((row) => `<div class="provider"><div class="pname">${escapeHtml(row.name)}</div><div class="pmeta"><span>${row.local ? 'local' : row.source === 'missing' ? 'key needed' : 'key ' + row.source}</span><span>${escapeHtml(row.protocol)}</span></div></div>`).join('');
 }
 
-async function vaultFiles(root, limit = 300) {
-  const files = [];
-  async function walk(folder, relative = '') {
-    for (const entry of (await readdir(folder, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (files.length >= limit) return;
-      if (entry.isSymbolicLink()) continue;
-      const rel = relative ? relative + '/' + entry.name : entry.name;
-      if (rel.split('/').some((part) => part.startsWith('.'))) continue;
-      const full = path.join(folder, entry.name);
-      if (entry.isDirectory()) await walk(full, rel);
-      else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
-        const info = await stat(full);
-        if (info.size <= 1_000_000) files.push({ path: rel, bytes: info.size });
-      }
-    }
-  }
-  await walk(root);
-  return files;
+const VAULT_MAX_FILES = 300, VAULT_MAX_SOURCE_BYTES = 1_000_000, VAULT_MAX_NOTE_UNITS = 200_000;
+const VAULT_MAX_IMPORT_BYTES = 2_000_000, VAULT_MAX_EXPORT_JSON_BYTES = 4_000_000, VAULT_MAX_ENTRIES = 10_000;
+const vaultReadFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0) | (fsConstants.O_NONBLOCK || 0);
+const vaultCreateFlags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | (fsConstants.O_NOFOLLOW || 0);
+const vaultAreas = new Set(['private', 'outbox', 'apex-vault']);
+
+function vaultError(status, message, reason) { return Object.assign(Error(message), { status, reason }); }
+
+function vaultFsError(error) {
+  if (error.status) return error;
+  if (error.code === 'ENOENT') return vaultError(404, 'Vault path was not found or changed', 'changed');
+  if (['EEXIST', 'ENOTDIR'].includes(error.code)) return vaultError(409, 'A vault destination exists or changed; existing files are preserved', 'changed');
+  if (['ELOOP', 'EACCES', 'EPERM'].includes(error.code)) return vaultError(403, 'Vault path cannot be safely accessed', 'unsafe');
+  if (['EINVAL', 'ENAMETOOLONG'].includes(error.code)) return vaultError(400, 'Invalid vault path', 'control');
+  return vaultError(500, 'Vault filesystem operation failed', 'changed');
 }
 
-function safeVaultPath(root, relative) {
-  const value = String(relative || '').replaceAll('\\', '/');
-  if (!value.endsWith('.md') || value.startsWith('/') || value.includes('..') || /^[A-Za-z]:/.test(value)) throw Error('Choose a Markdown file inside the vault');
-  const full = path.resolve(root, value), base = path.resolve(root);
-  if (!full.startsWith(base + path.sep)) throw Error('Vault path escapes the vault');
-  return full;
+// Private and Outbox are ordinary local vault areas, not credentials. Apply the
+// shared sensitive-path policy to every other component, including nested ones.
+function vaultRelativePath(relative, { note = true } = {}) {
+  if (typeof relative !== 'string' || !relative || !relative.isWellFormed()) throw vaultError(400, 'Choose a valid vault path', 'control');
+  const value = relative.replaceAll('\\', '/'), parts = value.split('/');
+  if (value.startsWith('/') || /^[A-Za-z]:/.test(value) || Buffer.byteLength(value) > 4096 || parts.length > 64) throw vaultError(400, 'Choose a path inside the vault', 'control');
+  for (const part of parts) {
+    const secretName = /^(?:secrets|passwords|api[-_]?keys|auth-token|hub-owner-token|room-secrets|id_rsa|id_ed25519)(?:[._-]|$)/i.test(part);
+    const windowsName = process.platform === 'win32' && (/[<>:"|?*]/.test(part) || /[. ]$/.test(part) || /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/i.test(part));
+    const partSize = process.platform === 'win32' ? part.length : Buffer.byteLength(part);
+    if (!part || part.startsWith('.') || /[\u0000-\u001f\u007f]/.test(part) || partSize > 255 || windowsName || secretName || scrub(part) !== part || (!vaultAreas.has(part.toLowerCase()) && privatePath(part))) {
+      throw vaultError(400, 'Hidden, control, credential, or invalid vault paths are not available', 'control');
+    }
+  }
+  if (note && !/\.md$/i.test(parts.at(-1))) throw vaultError(400, 'Choose a Markdown file inside the vault', 'control');
+  return value;
+}
+
+function vaultPathKey(value) {
+  return ['win32', 'darwin'].includes(process.platform) ? value.normalize('NFC').toLowerCase() : value;
+}
+function sameVaultPath(a, b) { return vaultPathKey(path.resolve(a)) === vaultPathKey(path.resolve(b)); }
+function sameVaultFile(a, b) { return a.dev === b.dev && a.ino === b.ino; }
+function singleLinkFile(info) { return info.isFile() && info.nlink === 1n; }
+
+async function vaultRoot(root) {
+  try {
+    // The configured vault itself may be an intentional alias. Its canonical
+    // directory, not the alias spelling, is the containment boundary.
+    const base = await realpath(root), info = await lstat(base, { bigint: true });
+    if (!info.isDirectory() || info.isSymbolicLink()) throw vaultError(403, 'Vault root is not a regular directory', 'unsafe');
+    return base;
+  } catch (error) { throw vaultFsError(error); }
+}
+
+async function inspectVaultPath(base, relative, { allowMissing = false, kind = 'target' } = {}) {
+  const value = vaultRelativePath(relative, { note: kind !== 'directory' }), parts = value.split('/');
+  let current = base, info = null, missing = false;
+  try {
+    const rootInfo = await lstat(base, { bigint: true });
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink() || !sameVaultPath(await realpath(base), base)) throw vaultError(409, 'Vault root changed during access', 'changed');
+    for (let i = 0; i < parts.length; i++) {
+      current = path.join(current, parts[i]);
+      if (missing) continue;
+      try { info = await lstat(current, { bigint: true }); }
+      catch (error) {
+        if (allowMissing && error.code === 'ENOENT') { missing = true; info = null; continue; }
+        throw error;
+      }
+      if (info.isSymbolicLink()) throw vaultError(403, 'Vault paths cannot contain symbolic links or junctions', 'links');
+      if (i < parts.length - 1 && !info.isDirectory()) throw vaultError(409, 'A vault parent is not a directory', 'changed');
+    }
+    if (info && kind === 'directory' && !info.isDirectory()) throw vaultError(409, 'A vault parent is not a directory', 'changed');
+    if (info && kind === 'note' && !info.isFile()) throw vaultError(403, 'Vault notes must be regular files', 'unsafe');
+    if (info && kind === 'note' && info.nlink !== 1n) throw vaultError(403, 'Hard-linked vault files are not available', 'hardLinks');
+
+    // scopedPath supplies canonical containment; lstat above additionally
+    // rejects even in-vault links, which scopedPath intentionally permits.
+    const canonical = await scopedPath(base, value, { write: allowMissing, allowPrivate: true });
+    if (!sameVaultPath(canonical, current)) throw vaultError(403, 'Vault path resolves through a link', 'links');
+    return { path: current, info, relative: value };
+  } catch (error) { throw vaultFsError(error); }
+}
+
+async function readVaultNote(base, relative) {
+  const before = await inspectVaultPath(base, relative, { kind: 'note' });
+  let handle;
+  try {
+    // readBoundedFile reopens a path; keep this verified handle instead so the
+    // no-follow flag (where supported) and inode checks cover the actual read.
+    handle = await open(before.path, vaultReadFlags);
+    const opened = await handle.stat({ bigint: true });
+    if (!singleLinkFile(opened) || !sameVaultFile(before.info, opened)) throw vaultError(409, 'Vault note changed during access', 'changed');
+    if (opened.size > BigInt(VAULT_MAX_SOURCE_BYTES)) throw vaultError(413, 'Vault note exceeds the 1 MB read limit', 'tooLarge');
+    const verified = await inspectVaultPath(base, relative, { kind: 'note' });
+    if (!sameVaultFile(opened, verified.info)) throw vaultError(409, 'Vault note changed during access', 'changed');
+    const buffer = Buffer.allocUnsafe(VAULT_MAX_SOURCE_BYTES + 1); let size = 0;
+    while (size < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, size, buffer.length - size, size);
+      if (!bytesRead) break;
+      size += bytesRead;
+    }
+    const after = await handle.stat({ bigint: true }), final = await inspectVaultPath(base, relative, { kind: 'note' });
+    if (size > VAULT_MAX_SOURCE_BYTES) throw vaultError(413, 'Vault note exceeds the 1 MB read limit', 'tooLarge');
+    if (!singleLinkFile(after) || !sameVaultFile(opened, after) || !sameVaultFile(opened, final.info) || after.size !== opened.size || after.mtimeNs !== opened.mtimeNs || after.ctimeNs !== opened.ctimeNs || BigInt(size) !== after.size) throw vaultError(409, 'Vault note changed during access', 'changed');
+    let raw;
+    try { raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, size)); }
+    catch { throw vaultError(400, 'Vault notes must be valid UTF-8 text', 'unsafe'); }
+    const cleaned = scrub(raw), truncated = cleaned.length > VAULT_MAX_NOTE_UNITS;
+    let content = cleaned.slice(0, VAULT_MAX_NOTE_UNITS);
+    if (truncated && /[\uD800-\uDBFF]$/.test(content) && /[\uDC00-\uDFFF]/.test(cleaned[content.length])) content = content.slice(0, -1);
+    return { path: before.relative, content, scrubbed: true, redacted: cleaned !== raw, truncated };
+  } catch (error) { throw vaultFsError(error); }
+  finally { if (handle) await handle.close(); }
+}
+
+async function vaultFiles(base) {
+  const files = [], omitted = { controlPaths: 0, links: 0, hardLinks: 0, tooLarge: 0, changedOrUnreadable: 0 };
+  let visited = 0, fileLimitReached = false, scanLimitReached = false;
+  const stopped = () => fileLimitReached || scanLimitReached;
+  function skip(error) {
+    const reason = error.reason;
+    if (reason === 'links') omitted.links++;
+    else if (reason === 'hardLinks') omitted.hardLinks++;
+    else if (reason === 'control') omitted.controlPaths++;
+    else omitted.changedOrUnreadable++;
+  }
+  async function walk(relative = '') {
+    let folder = base, entries;
+    try {
+      if (relative) folder = (await inspectVaultPath(base, relative, { kind: 'directory' })).path;
+      entries = await readdir(folder, { withFileTypes: true });
+    } catch (error) { if (!relative) throw vaultFsError(error); skip(vaultFsError(error)); return; }
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (stopped()) return;
+      if (++visited > VAULT_MAX_ENTRIES) { scanLimitReached = true; return; }
+      const rel = relative ? relative + '/' + entry.name : entry.name;
+      try { vaultRelativePath(rel, { note: false }); } catch (error) { skip(error); continue; }
+      if (entry.isSymbolicLink()) { omitted.links++; continue; }
+      if (entry.isDirectory()) { await walk(rel); continue; }
+      if (!entry.isFile() || !/\.md$/i.test(entry.name)) continue;
+      try {
+        const checked = await inspectVaultPath(base, rel, { kind: 'note' });
+        if (checked.info.size > BigInt(VAULT_MAX_SOURCE_BYTES)) { omitted.tooLarge++; continue; }
+        if (files.length >= VAULT_MAX_FILES) { fileLimitReached = true; return; }
+        files.push({ path: rel, bytes: Number(checked.info.size) });
+      } catch (error) { skip(vaultFsError(error)); }
+    }
+  }
+  await walk();
+  return { files, fileLimitReached, scanLimitReached, omitted };
+}
+
+function validateVaultBundle(bundle) {
+  if (bundle?.bundle !== 'apex-vault-export' || bundle.version !== 1 || !Array.isArray(bundle.files) || bundle.files.length > VAULT_MAX_FILES) throw vaultError(400, 'Not a bounded APEX vault export', 'control');
+  const plan = [], keys = new Set(); let total = 0;
+  for (const file of bundle.files) {
+    if (!file || typeof file.path !== 'string' || typeof file.content !== 'string' || !file.content.isWellFormed()) throw vaultError(400, 'Every vault entry needs a valid path and UTF-8 content', 'control');
+    const relative = vaultRelativePath(file.path), key = vaultPathKey(relative), bytes = Buffer.byteLength(file.content);
+    if (bytes > VAULT_MAX_SOURCE_BYTES || (total += bytes) > VAULT_MAX_IMPORT_BYTES) throw vaultError(413, 'Vault import exceeds its per-note or total byte limit', 'tooLarge');
+    if (keys.has(key)) throw vaultError(400, 'Vault import contains duplicate destinations', 'control');
+    keys.add(key); plan.push({ path: relative, content: file.content });
+  }
+  for (const key of keys) {
+    const parts = key.split('/');
+    for (let i = 1; i < parts.length; i++) if (keys.has(parts.slice(0, i).join('/'))) throw vaultError(400, 'A vault note cannot also be a parent directory', 'control');
+  }
+  return plan;
+}
+
+async function ensureVaultParents(base, relative, createdDirectories) {
+  const parts = relative.split('/').slice(0, -1); let parent = '';
+  for (const part of parts) {
+    parent = parent ? parent + '/' + part : part;
+    const checked = await inspectVaultPath(base, parent, { allowMissing: true, kind: 'directory' });
+    if (!checked.info) {
+      try { await mkdir(checked.path, { mode: 0o700 }); createdDirectories.push(parent); }
+      catch (error) { if (error.code !== 'EEXIST') throw vaultFsError(error); }
+    }
+    await inspectVaultPath(base, parent, { kind: 'directory' });
+  }
 }
 
 export async function createPortal({ store, home = store.home, host = '127.0.0.1', port = 0, runtimeFactory = createRuntime } = {}) {
@@ -456,35 +611,36 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       if (method === 'GET' && url.pathname === '/api/vault/files') {
         const project = await store.getProject(url.searchParams.get('project')), root = project.vaultPath;
         if (!root) return fail(res, 400, 'This project has no vault');
-        const files = await vaultFiles(root);
-        const relative = url.searchParams.get('path');
-        if (!relative) return json(res, 200, { files });
-        return json(res, 200, { path: relative, content: clean(await readFile(safeVaultPath(root, relative), 'utf8'), 200_000) });
+        const base = await vaultRoot(root), relative = url.searchParams.get('path');
+        if (!relative) return json(res, 200, await vaultFiles(base));
+        const note = await readVaultNote(base, relative);
+        return json(res, 200, { path: note.path, content: note.content, scrubbed: note.scrubbed, redacted: note.redacted, truncated: note.truncated });
       }
       if (method === 'GET' && url.pathname === '/api/vault/export') {
         const project = await store.getProject(url.searchParams.get('project')), root = project.vaultPath;
         if (!root) return fail(res, 400, 'This project has no vault');
-        const files = [];
-        for (const file of await vaultFiles(root)) files.push({ path: file.path, content: clean(await readFile(safeVaultPath(root, file.path), 'utf8'), 200_000) });
+        const base = await vaultRoot(root), listing = await vaultFiles(base), files = []; let bytes = 0;
+        for (const file of listing.files) { const note = await readVaultNote(base, file.path); bytes += Buffer.byteLength(note.content); if (bytes > VAULT_MAX_EXPORT_JSON_BYTES) throw vaultError(413, 'Vault export exceeds the JSON limit', 'tooLarge'); files.push({ path: file.path, content: note.content }); }
         const bundle = { bundle: 'apex-vault-export', version: 1, project: project.name, exportedAt: new Date().toISOString(), files };
         res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="apex-vault-${project.id.slice(0, 8)}.json"` }); return res.end(JSON.stringify(bundle, null, 1));
       }
       if (method === 'POST' && url.pathname === '/api/vault/import') {
         const { projectId, bundle } = await body(req, 5_000_000);
-        if (bundle?.bundle !== 'apex-vault-export' || bundle.version !== 1 || !Array.isArray(bundle.files) || bundle.files.length > 300) return fail(res, 400, 'Not an APEX vault export');
         const project = await store.getProject(projectId), root = project.vaultPath;
         if (!root) return fail(res, 400, 'Configure a vault for this project first');
-        let written = 0, total = 0;
-        for (const file of bundle.files) {
-          if (typeof file?.path !== 'string' || typeof file?.content !== 'string') continue;
-          total += file.content.length;
-          if (total > 2_000_000) return fail(res, 413, 'Vault import is too large');
-          const target = safeVaultPath(root, file.path);
-          await mkdir(path.dirname(target), { recursive: true });
-          await writeFile(target, file.content, 'utf8');
-          written++;
+        let plan; try { plan = validateVaultBundle(bundle); } catch (error) { return fail(res, error.status || 400, error.message); }
+        const base = await vaultRoot(root), createdDirectories = [], results = []; let imported = 0, unchanged = 0, conflicts = 0;
+        for (const entry of plan) {
+          await ensureVaultParents(base, entry.path, createdDirectories);
+          const dest = await inspectVaultPath(base, entry.path, { allowMissing: true, kind: 'note' });
+          let target = dest.path, status = 'imported';
+          if (dest.info) { target = (await inspectVaultPath(base, entry.path.replace(/\.md$/i, '.incoming-' + digest(entry.content).slice(0, 12) + '.md'), { allowMissing: true, kind: 'note' })).path; status = 'conflict-copy'; }
+          try { const handle = await open(target, vaultCreateFlags); await handle.writeFile(entry.content, 'utf8'); await handle.close(); }
+          catch (error) { if (error.code !== 'EEXIST') throw vaultFsError(error); status = 'unchanged'; }
+          if (status === 'imported') imported++; else if (status === 'conflict-copy') conflicts++; else unchanged++;
+          results.push({ path: entry.path, status });
         }
-        return json(res, 200, { imported: written });
+        return json(res, 200, { imported, unchanged, conflicts, files: results });
       }
       if (method === 'POST' && url.pathname === '/api/tui/open') {
         if (tui.child) return json(res, 200, { url: tui.url });

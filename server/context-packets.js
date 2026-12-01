@@ -1,7 +1,7 @@
 import {readFile,stat,realpath,writeFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
-import {digest,scrub,privatePath} from './safe-content.js';
+import {cleanText,digest,scrub,privatePath} from './safe-content.js';
 import {scopedPath,fileRead} from './runtime/files.js';
 import {repoInfo} from './git-project.js';
 import {repositoryIdentity,reduceCollaboration} from './collaboration.js';
@@ -62,7 +62,7 @@ export function contextPackets(store,client=roomClient(store)){
    const members=await client.members(packet.roomId);if(packet.recipients.some(id=>!members.some(m=>m.id===id&&!m.revoked)))throw Error('A recipient is no longer active');
    await store.saveRecord('events',{...row,data:{...row.data,state:'sending'}});
    try{await client.post(packet.roomId,{type:'context_packet',schema:1,packetHash:hash,packet},{id:eventId,audience:packet.recipients});await store.saveRecord('events',{...row,data:{...row.data,state:'published',publishedAt:new Date().toISOString()}});return {packetId,version:packet.version,hash,published:true};}
-   catch(error){await store.saveRecord('events',{...row,data:{...row.data,state:'unknown',error:scrub(error.message)}});throw Error('Packet publication uncertain; preserved event '+eventId+'. Pull/inspect before any retry.');}
+   catch(error){await store.saveRecord('events',{...row,data:{...row.data,state:'unknown',error:scrub(cleanText(error.message))}});throw Error('Packet publication uncertain; preserved event '+eventId+'. Pull/inspect before any retry.');}
   },
   async export(projectId,packetId,expectedHash,file){if(path.extname(file).toLowerCase()!=='.json')throw Error('Context packets export as .json only');const row=await current(projectId,packetId);if(!row||row.data.hash!==expectedHash||packetHash(row.data.packet)!==expectedHash)throw Error('Packet changed since preview');assertPacketClean(row.data.packet);if((await freshness(row)).stale)throw Error('Selected source changed; revise the packet');await writeFile(file,JSON.stringify({packet:row.data.packet,hash:row.data.hash},null,2),{flag:'wx',mode:0o600});return {file,hash:row.data.hash};}
  };

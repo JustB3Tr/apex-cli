@@ -1,10 +1,74 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { createStore } from '../server/store.js';
 import { createPortal } from '../server/portal.js';
+
+test('source checkout portal CLI serves accurate setup and privacy guidance', { timeout: 20_000 }, async () => {
+  const [guide, packageText] = await Promise.all([
+    readFile(new URL('../PORTAL.md', import.meta.url), 'utf8'),
+    readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  ]);
+  const manifest = JSON.parse(packageText);
+  assert.equal(manifest.engines.node, '>=22');
+  assert.ok(!manifest.files.some((entry) => entry === 'web' || entry.startsWith('web/')));
+  assert.match(guide, /Node\.js 22 or newer/);
+  assert.match(guide, /npm package is CLI-only and does not include the `web\/` portal or `remote-ui\/` browser companion assets/);
+  assert.match(guide, /portal and the separate remote browser companion from a source checkout on the host PC/);
+  assert.match(guide, /installed CLI can still be used in the terminal and for supported remote API operations/);
+  assert.match(guide, /git clone https:\/\/github\.com\/JustB3Tr\/apex-cli\.git/);
+  assert.match(guide, /node bin\/apex\.js portal --port 8800/);
+  assert.match(guide, /node bin\/apex\.js remote host --folder "path\/to\/your\/project" --model "ollama:your-model" --budget 0/);
+  assert.match(guide, /Windows DPAPI, macOS Keychain or Linux Secret Service/);
+  assert.match(guide, /Hosted model requests send your prompts and may include context such as project file or vault excerpts and tool results/);
+  assert.match(guide, /Loopback only\. Do not expose the portal without TLS, an authentication proxy and `APEX_WEB_SIGNUPS=invite`/);
+  assert.match(guide, /accounts are not isolated by project: inviting or allowing another user to sign up grants access to the shared APEX home's projects, vault notes and potentially configured functionality/i);
+
+  const home = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-source-'));
+  const child = spawn(process.execPath, ['bin/apex.js', 'portal', '--port', '0', '--home', home], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stderr = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  try {
+    const url = await new Promise((resolve, reject) => {
+      let output = '';
+      const timer = setTimeout(() => reject(Error('Portal did not start: ' + stderr)), 10_000);
+      child.once('error', (error) => { clearTimeout(timer); reject(error); });
+      child.once('exit', (code) => { clearTimeout(timer); reject(Error('Portal exited before startup (' + code + '): ' + stderr)); });
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+        const match = /APEX portal: (http:\/\/127\.0\.0\.1:\d+\/)/.exec(output);
+        if (match) { clearTimeout(timer); resolve(match[1]); }
+      });
+    });
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /Node\.js 22\+/);
+    assert.match(html, /npm package is CLI-only and does not include the web portal/);
+    assert.match(html, /git clone https:\/\/github\.com\/JustB3Tr\/apex-cli\.git/);
+    assert.match(html, /node bin\/apex\.js portal --port 8800/);
+    assert.match(html, /http:\/\/127\.0\.0\.1:8800\//);
+    assert.match(html, /non-empty chats from the same APEX home/);
+    assert.match(html, /Saved provider keys use local OS-backed storage/);
+    assert.match(html, /Hosted model requests send prompts and may include project or vault excerpts and tool results/);
+    assert.doesNotMatch(html, /Your models, keys and files stay on your machine/);
+  } finally {
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      const stopped = new Promise((resolve) => child.once('exit', resolve));
+      child.kill();
+      await stopped;
+    }
+  }
+});
 
 test('phone number signup and sign-in work locally with formatting normalized', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'apex-portal-phone-'));

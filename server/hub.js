@@ -1,7 +1,7 @@
 import http from 'node:http';import https from 'node:https';
-import {randomBytes,randomUUID} from 'node:crypto';import {readFile,writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';
+import {randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';import {readFile,writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';
 import {document} from './document.js';import {digest} from './safe-content.js';
-const token=()=>randomBytes(32).toString('base64url'),uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v),fail=(code,message)=>{const e=Error(message);e.status=code;throw e;};
+const token=()=>randomBytes(32).toString('base64url'),uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v),fail=(code,message)=>{const e=Error(message);e.status=code;throw e;},sameDigest=(value,expected)=>{const a=Buffer.from(digest(String(value??'')),'hex'),b=Buffer.from(String(expected??''),'hex');return a.length===b.length&&b.length>0&&timingSafeEqual(a,b);};
 export const HUB_LIMITS={maxRooms:100,maxMembersPerRoom:64,maxInvitesPerRoom:256,maxEventsPerRoom:10000,maxRoomBytes:16*1024*1024,maxHubBytes:64*1024*1024,maxPresenceBytes:4096,presenceTTLms:90000};
 export function safeEndpoint(input){const u=new URL(input);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw Error('Use HTTPS outside loopback, without URL credentials or query');return u.origin;}
 export async function createHub({home,host='127.0.0.1',port=0,tls,bootstrapToken,limits:overrides={},now=Date.now}={}){
@@ -13,13 +13,13 @@ export async function createHub({home,host='127.0.0.1',port=0,tls,bootstrapToken
  function presenceSnapshot(room,member){const current=ephemeral.get(room.id);if(!current)return [];for(const [id,p] of current)if(Date.parse(p.expiresAt)<=now()||!room.members.some(m=>m.id===id&&!m.revoked))current.delete(id);if(!current.size)ephemeral.delete(room.id);return [...current.values()].filter(p=>!p.audience.length||p.audience.includes(member.id)||p.sender===member.id);}
  function forgetPresence(roomId,memberId){const current=ephemeral.get(roomId);current?.delete(memberId);if(!current?.size)ephemeral.delete(roomId);}
  function capacity(state,room){if(state.rooms.length>limits.maxRooms||size(state)>limits.maxHubBytes||room&&(room.members.length>limits.maxMembersPerRoom||room.invites.length>limits.maxInvitesPerRoom||room.events.length>limits.maxEventsPerRoom||size(room)>limits.maxRoomBytes))fail(409,'Hub storage limit reached. Existing history is preserved; inspect room status and archive locally or use a new hub. Nothing was discarded.');}
- function membership(room,auth){const member=room.members.find(m=>!m.revoked&&m.tokenHash===digest(auth||''));if(!member)fail(401,'Membership unavailable or revoked');return member;}
+ function membership(room,auth){const member=room.members.find(m=>!m.revoked&&sameDigest(auth,m.tokenHash));if(!member)fail(401,'Membership unavailable or revoked');return member;}
  async function body(req){const chunks=[];let size=0;for await(const part of req){size+=part.length;if(size>180000)fail(413,'Body exceeds limit');chunks.push(part);}try{return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}catch{fail(400,'Invalid JSON');}}
  const handler=async(req,res)=>{try{
   if(!['GET','POST'].includes(req.method))fail(405,'Method not allowed');const url=new URL(req.url,'http://localhost'),parts=url.pathname.split('/').filter(Boolean),auth=req.headers.authorization?.replace(/^Bearer /,''),data=req.method==='POST'?await body(req):{},send=value=>{res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
   if(parts[0]!=='rooms'||parts.length>3)fail(404,'Unknown route');
   if(parts.length===1&&req.method==='POST'){
-   if(!auth||digest(auth)!==adminHash)fail(401,'Hub owner token required to create a room');const memberToken=token(),room={id:randomUUID(),name:String(data.name||'APEX room').slice(0,100),members:[{id:randomUUID(),name:String(data.memberName||'Owner').slice(0,100),role:'owner',tokenHash:digest(memberToken),revoked:false}],invites:[],events:[],sequence:0};
+   if(!auth||!sameDigest(auth,adminHash))fail(401,'Hub owner token required to create a room');const memberToken=token(),room={id:randomUUID(),name:String(data.name||'APEX room').slice(0,100),members:[{id:randomUUID(),name:String(data.memberName||'Owner').slice(0,100),role:'owner',tokenHash:digest(memberToken),revoked:false}],invites:[],events:[],sequence:0};
    await doc.mutate(s=>{s.rooms.push(room);capacity(s,room);});return send({id:room.id,name:room.name,memberId:room.members[0].id,role:'owner',token:memberToken});
   }
   const roomId=parts[1],action=parts[2];if(!uuid(roomId))fail(400,'Invalid room');
@@ -44,7 +44,7 @@ export async function createHub({home,host='127.0.0.1',port=0,tls,bootstrapToken
   return send(await doc.mutate(s=>{
    const room=s.rooms.find(r=>r.id===roomId);if(!room)fail(404,'Room not found');
    if(action==='join'){
-    const invite=room.invites.find(i=>i.hash===digest(String(data.invite||'')));if(!invite||invite.used||Date.parse(invite.expiresAt)<Date.now())fail(403,'Invitation expired or used');const memberToken=token(),m={id:randomUUID(),name:String(data.name||'Member').slice(0,100),role:invite.role,tokenHash:digest(memberToken),revoked:false};invite.used=true;room.members.push(m);capacity(s,room);return {id:room.id,name:room.name,memberId:m.id,role:m.role,token:memberToken};
+    const invite=room.invites.find(i=>sameDigest(data.invite,i.hash));if(!invite||invite.used||Date.parse(invite.expiresAt)<Date.now())fail(403,'Invitation expired or used');const memberToken=token(),m={id:randomUUID(),name:String(data.name||'Member').slice(0,100),role:invite.role,tokenHash:digest(memberToken),revoked:false};invite.used=true;room.members.push(m);capacity(s,room);return {id:room.id,name:room.name,memberId:m.id,role:m.role,token:memberToken};
    }
    const member=membership(room,auth);
    if(action==='invite'){if(member.role!=='owner')fail(403,'Only owner can invite');if(!['member','viewer'].includes(data.role||'member'))fail(400,'Invalid invite role');const invite=token(),expiresAt=new Date(Date.now()+Math.min(86400000,Math.max(60000,Number(data.ttlMs)||3600000))).toISOString();room.invites.push({hash:digest(invite),role:data.role||'member',expiresAt,used:false});capacity(s,room);return {invite,expiresAt};}

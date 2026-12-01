@@ -7,6 +7,7 @@ import {projectPassport,exportPassport,importPassport,validatePassport,passportP
 import {integrations} from '../server/integrations.js';
 import {rehearseCollaboration} from '../server/rehearsal.js';
 import {catalogRecipe,mcpMarketplace} from '../server/mcp-catalog.js';
+import {showPrivateInvitation,invitationWarning} from './room-invitation.js';
 
 export const WORK_HELP=`
 Collaborative work:
@@ -122,7 +123,7 @@ export function workCommands(c){
   if(['console','credit','clinic','recipes','capabilities','recover','outbox','support','research','eval','lab'].includes(action))return c.community(action);
   if(['packet','handoff','vault-task','map','receipt'].includes(action))return c.insight(action);
   if(action==='hosting')return view('Two-person hosting',['Each person keeps their own checkout, provider keys and private chats.','Start your own hub in another terminal: apex hub --home PATH --port 8789','Use a reachable HTTPS hub with trusted TLS for separate PCs. APEX does not configure hosting/firewalls.','Create a room using its URL and the hub owner token.','Choose Invite a teammate; share the single-use invitation yourself.','Your teammate chooses Join a room, then you both use /task, /decision and /claims.','Run /rehearse first for an isolated local example with no paid model.'].join('\n'));
-  if(action==='invite'){const id=await room();if(await confirm('Display a private single-use invitation?','Its holder can join and read shared room history. Share it yourself.'))out(await client.invite(id));return;}
+  if(action==='invite'){const id=await room(),privateUI=Boolean(c.ui&&!c.ui.plain);if(await confirm('Create a private single-use invitation?',invitationWarning(!privateUI))){const invitation=await client.invite(id);if(privateUI)await showPrivateInvitation(c.ui,invitation);else out(invitation);}return;}
   if(action==='members'){const id=await room();return view('Room participants',{members:await client.members(id),status:await client.status(id)});}
   if(action==='rehearse')return rehearsal();if(action==='host'){const endpoint=await ask('Existing hub URL','http://127.0.0.1:8789'),token=await ask('Hub owner token','',true);if(await confirm('Create shared room?',endpoint))out(await client.create(c.project().id,endpoint,token,c.project().name));return;}
   if(action==='join'){const invitation=await ask('Single-use invitation','',true);if(await confirm('Join this room?','Shared room history is untrusted. Your provider keys stay local.'))out(await client.join(c.project().id,invitation));return;}

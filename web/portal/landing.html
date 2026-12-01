@@ -17,7 +17,7 @@
 <main class="wrap">
   <section class="hero">
     <h1>Watch the agent work. Keep the keys.</h1>
-    <p class="lead">APEX is a terminal coding agent with a live cockpit, guided setup and evidence for every change. Your models, keys and files stay on your machine.</p>
+    <p class="lead">APEX is a terminal coding agent with a live cockpit, guided setup and evidence for every change. Saved provider keys use local OS-backed storage and authenticate with their provider. Hosted model requests send prompts and may include project or vault excerpts and tool results.</p>
     <div class="row">
       <a class="btn" href="#setup">Set it up</a>
       <a class="btn ghost" href="#signin">Sign in</a>
@@ -27,13 +27,14 @@
 
   <section id="setup" class="card">
     <h2>Set up in four steps</h2>
+    <p>The npm package is CLI-only and does not include the web portal. Run it from a source checkout on your computer.</p>
     <ol class="steps">
-      <li><strong>Install Node 20+</strong><span class="meta">Then clone the public repo.</span></li>
-      <li><code>git clone {{REPO}}.git &amp;&amp; cd apex-cli &amp;&amp; npm install</code></li>
-      <li><code>node bin/apex.js</code><span class="meta">The first-run guide asks for a vault, model and permissions.</span></li>
-      <li><strong>Open Ctrl+P</strong><span class="meta">Settings, guides and every command in one searchable list.</span></li>
+      <li><strong>Install Node.js 22+ and Git.</strong></li>
+      <li><strong>Clone and install the source checkout.</strong><br><code>git clone {{REPO}}.git</code><br><code>cd apex-cli</code><br><code>npm install</code></li>
+      <li><strong>Start the portal from the checkout.</strong><br><code>node bin/apex.js portal --port 8800</code><span class="meta">Leave this terminal running. The server binds to loopback only.</span></li>
+      <li><strong>Open the portal on this computer.</strong><br><a href="http://127.0.0.1:8800/">http://127.0.0.1:8800/</a><span class="meta">Create an account or sign in.</span></li>
     </ol>
-    <p class="meta">Prefer the browser? Run <code>apex portal</code> and use this page for chats, keys, vault and the remote TUI.</p>
+    <p class="meta">For chats, open another terminal in the checkout and run <code>node bin/apex.js "path/to/your/project"</code> with your project path. Choose a model and send a message in the CLI; the portal lists saved, non-empty chats from the same APEX home. Refresh the app to see new chats.</p>
   </section>
 
   <section class="card">

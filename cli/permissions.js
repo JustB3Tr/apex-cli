@@ -24,11 +24,21 @@ export async function autoPermission({tool,args,root,mode,permissions}){
 
 export function commandCatalog(help){
  const seen=new Set(),out=[];
- for(const line of help.split('\n')){
+ for(const line of help.split(/\r?\n/)){
   const match=line.match(/^\s*(\/[a-z][\w-]*)(.*)$/i);if(!match)continue;
+  // Skip dynamic invocation artifacts such as "/PLUGIN:SKILL" (not a typeable command).
+  if(match[2].trimStart().startsWith(':'))continue;
   // Include compact aliases such as /plan /build, but not slash paths in descriptions.
   const commands=[match[1],...(match[2].match(/^\s+(?:\|\s*)?(\/[a-z][\w-]*)\b/i)?.slice(1)||[])];
   for(const command of commands)if(!seen.has(command)){seen.add(command);out.push({command,description:match[2].trim().replace(/\s+/g,' ')});}
  }
  return out.sort((a,b)=>a.command.localeCompare(b.command));
+}
+// A scannable one-line-per-command index built from the same help text that
+// commandCatalog() uses as its registry. The full multi-block reference stays
+// available via "/help full" and "apex --help full".
+export function helpIndex(help){
+ const rows=commandCatalog(help),lines=['APEX commands ('+rows.length+')  —  full reference: /help full',''];
+ for(const row of rows)lines.push('  '+row.command.padEnd(20)+row.description.replace(/\s+/g,' ').slice(0,70));
+ return lines.join('\n')+'\n';
 }
