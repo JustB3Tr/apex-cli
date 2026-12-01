@@ -1,0 +1,7 @@
+{
+ "runId": "refactor-preserve-api__anus__t1__5e2f",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "refactor-preserve-api"
+}

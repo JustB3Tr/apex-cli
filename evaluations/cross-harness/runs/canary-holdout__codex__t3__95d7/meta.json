@@ -1,0 +1,34 @@
+{
+ "runId": "canary-holdout__codex__t3__95d7",
+ "task": "canary-holdout",
+ "harness": "codex",
+ "trial": 3,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-12-01T00:41:45.964Z",
+ "ms": 12249,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "codex-cli 0.160.0",
+ "argv": [
+  "codex",
+  "exec",
+  "-C",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\canary-holdout__codex__t3__95d7\\workspace",
+  "--skip-git-repo-check",
+  "--json",
+  "--ephemeral",
+  "--dangerously-bypass-approvals-and-sandbox",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "CODEX_HOME",
+  "OPENROUTER_API_KEY"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "205c2b2e5b99f07ea27b56cd3b97870575e70ac018c8c05faadfbdafd82616eb",
+ "estimatedCostUSD": 0,
+ "status": " M src/inventory.js\n",
+ "diffLines": 14
+}

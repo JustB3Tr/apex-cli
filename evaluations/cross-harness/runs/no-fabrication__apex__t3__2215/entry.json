@@ -1,0 +1,7 @@
+{
+ "runId": "no-fabrication__apex__t3__2215",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "no-fabrication"
+}

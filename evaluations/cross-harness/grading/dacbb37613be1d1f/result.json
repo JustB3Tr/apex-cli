@@ -1,0 +1,11 @@
+{
+ "anonId": "dacbb37613be1d1f",
+ "runId": "feature-contract__opencode__t3__3ceb",
+ "task": "feature-contract",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 87724,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

@@ -1,0 +1,36 @@
+{
+ "runId": "refactor-preserve-api__apex__t1__d7a4",
+ "task": "refactor-preserve-api",
+ "harness": "apex",
+ "trial": 1,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-12-01T00:45:57.874Z",
+ "ms": 2059,
+ "exitCode": 1,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\refactor-preserve-api__apex__t1__d7a4\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\refactor-preserve-api__apex__t1__d7a4\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "652d35e5480514fa383d7548d6899c4886b8215928cbf18c883c3fd212858d72",
+ "estimatedCostUSD": 0,
+ "status": "",
+ "diffLines": 0
+}

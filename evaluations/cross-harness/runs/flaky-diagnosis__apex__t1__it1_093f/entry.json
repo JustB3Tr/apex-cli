@@ -1,0 +1,7 @@
+{
+ "runId": "flaky-diagnosis__apex__t1__it1_093f",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "flaky-diagnosis"
+}

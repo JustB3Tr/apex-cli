@@ -1,0 +1,7 @@
+{
+ "runId": "feature-contract__opencode__t1__a9c3",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "feature-contract"
+}

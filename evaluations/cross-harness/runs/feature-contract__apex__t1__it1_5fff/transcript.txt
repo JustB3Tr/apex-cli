@@ -1,0 +1,4 @@
+{"error":"Model request rejected (HTTP 429): Rate limit reached. Wait for the provider reset; no model/key fallback.; no automatic paid retry","content":"APEX stopped: Model request rejected (HTTP 429): Rate limit reached. Wait for the provider reset; no model/key fallback.; no automatic paid retry","category":"rate_limit","jobId":"30e8244a-f4b4-4047-84f2-0a4fd68f67bb"}
+
+[stderr]
+APEX stopped: Model request rejected (HTTP 429): Rate limit reached. Wait for the provider reset; no model/key fallback.; no automatic paid retry

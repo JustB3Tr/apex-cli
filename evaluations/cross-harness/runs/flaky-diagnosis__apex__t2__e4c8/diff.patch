@@ -1,0 +1,38 @@
+diff --git a/src/counter.js b/src/counter.js
+index 217aa06..28d9a11 100644
+--- a/src/counter.js
++++ b/src/counter.js
+@@ -1,7 +1,29 @@
+ let value = 0;
++let generation = 0;
++const pending = new Set();
++
+ export function increment() {
+-  setTimeout(() => { value += 1; }, Math.random() * 30);
++  const token = generation;
++  let timer;
++  const done = new Promise((resolve) => {
++    timer = setTimeout(() => {
++      if (token === generation) value += 1;
++      pending.delete(done);
++      resolve();
++    }, Math.random() * 30);
++  });
++  pending.add(done);
+ }
+-export function flush() { return Promise.resolve(); }
++
++export async function flush() {
++  // Drain timers scheduled so far, including any scheduled while draining.
++  while (pending.size > 0) await Promise.all([...pending]);
++}
++
+ export function current() { return value; }
+-export function reset() { value = 0; }
++
++export function reset() {
++  generation += 1;
++  value = 0;
++  pending.clear();
++}
+\ No newline at end of file

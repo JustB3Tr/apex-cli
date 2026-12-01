@@ -1,0 +1,7 @@
+{
+ "runId": "feature-contract__anus__t1__2c0d",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "feature-contract"
+}

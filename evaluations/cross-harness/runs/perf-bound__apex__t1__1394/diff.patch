@@ -1,0 +1,19 @@
+diff --git a/src/dedupe.js b/src/dedupe.js
+index 7d521f8..b640c72 100644
+--- a/src/dedupe.js
++++ b/src/dedupe.js
+@@ -1,5 +1,13 @@
+ export function unique(values) {
++  // Set membership uses SameValueZero, matching Array.prototype.includes,
++  // so NaN and +/-0 dedupe identically while avoiding the O(n^2) scan.
++  const seen = new Set();
+   const out = [];
+-  for (const value of values) if (!out.includes(value)) out.push(value);
++  for (const value of values) {
++    if (!seen.has(value)) {
++      seen.add(value);
++      out.push(value);
++    }
++  }
+   return out;
+ }

@@ -1,0 +1,4 @@
+# Raw run workspaces and per-run credentials are not committed.
+runs/*/workspace/
+runs/*/config/
+grading/*/workspace/

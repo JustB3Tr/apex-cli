@@ -1,0 +1,11 @@
+{
+ "anonId": "34b688bf73fb311f",
+ "runId": "perf-bound__codex__t2__a1e4",
+ "task": "perf-bound",
+ "trial": 2,
+ "exitCode": 1,
+ "ms": 546,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

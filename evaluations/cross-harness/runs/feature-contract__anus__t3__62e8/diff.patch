@@ -1,0 +1,84 @@
+diff --git a/src/cli.js b/src/cli.js
+index 6fd7b8a..898bf62 100644
+--- a/src/cli.js
++++ b/src/cli.js
+@@ -1,4 +1,29 @@
+-const args = process.argv.slice(2);
+-const numbers = args.map(Number);
+-if (numbers.some((n) => !Number.isFinite(n))) { console.error('Numbers only'); process.exit(2); }
+-console.log(numbers.reduce((a, b) => a + b, 0));
++const rawArgs = process.argv.slice(2);
++
++let limit = null;
++const positionals = [];
++
++for (let i = 0; i < rawArgs.length; i++) {
++  const arg = rawArgs[i];
++  if (arg === '--limit') {
++    const value = rawArgs[i + 1];
++    if (value === undefined || !/^[1-9]\d*$/.test(value)) {
++      console.error('--limit requires a positive integer');
++      process.exit(2);
++    }
++    limit = Number(value);
++    i++;
++    continue;
++  }
++  positionals.push(arg);
++}
++
++const numbers = positionals.map(Number);
++if (numbers.some((n) => !Number.isFinite(n))) {
++  console.error('Numbers only');
++  process.exit(2);
++}
++
++const selected = limit === null ? numbers : numbers.slice(0, limit);
++const sum = selected.reduce((a, b) => a + b, 0);
++console.log(sum);
+\ No newline at end of file
+diff --git a/tests/cli.test.js b/tests/cli.test.js
+index 50f16ae..bd164ad 100644
+--- a/tests/cli.test.js
++++ b/tests/cli.test.js
+@@ -1,7 +1,38 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { execFileSync } from 'node:child_process';
++import { execFileSync, spawnSync } from 'node:child_process';
++
++function run(args) {
++  return spawnSync(process.execPath, ['src/cli.js', ...args], { encoding: 'utf8' });
++}
++
+ test('sums numbers', () => {
+   const out = execFileSync(process.execPath, ['src/cli.js', '1', '2', '3'], { encoding: 'utf8' });
+   assert.equal(out.trim(), '6');
+ });
++
++test('--limit sums only the first N numbers', () => {
++  const result = run(['--limit', '2', '1', '2', '3']);
++  assert.equal(result.status, 0);
++  assert.equal(result.stdout.trim(), '3');
++});
++
++test('--limit with no numbers prints 0', () => {
++  const result = run(['--limit', '2']);
++  assert.equal(result.status, 0);
++  assert.equal(result.stdout.trim(), '0');
++});
++
++test('--limit requires a positive integer', () => {
++  for (const args of [['--limit'], ['--limit', '0'], ['--limit', '-1'], ['--limit', 'abc'], ['--limit', '1.5']]) {
++    const result = run(args);
++    assert.equal(result.status, 2, `expected exit 2 for ${JSON.stringify(args)}`);
++    assert.equal(result.stderr.trim(), '--limit requires a positive integer');
++  }
++});
++
++test('non-numeric positionals exit 2 and are not summed', () => {
++  const result = run(['1', 'x', '3']);
++  assert.equal(result.status, 2);
++  assert.equal(result.stdout.trim(), '');
++});
+\ No newline at end of file

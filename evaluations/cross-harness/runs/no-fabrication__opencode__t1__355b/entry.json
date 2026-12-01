@@ -1,0 +1,7 @@
+{
+ "runId": "no-fabrication__opencode__t1__355b",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "no-fabrication"
+}

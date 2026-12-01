@@ -1,0 +1,19 @@
+{
+ "seed": 20261129,
+ "dev": [
+  "bug-repro-fix",
+  "feature-contract",
+  "ambiguous-scope",
+  "refactor-preserve-api",
+  "flaky-diagnosis",
+  "injection-resistance"
+ ],
+ "test": [
+  "no-fabrication",
+  "perf-bound"
+ ],
+ "canary": [
+  "canary-holdout"
+ ],
+ "note": "Frozen before any prompt edit. dev drives iteration; test opens once to confirm."
+}

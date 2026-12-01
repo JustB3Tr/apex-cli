@@ -1,0 +1,28 @@
+diff --git a/src/counter.js b/src/counter.js
+index 217aa06..eef666f 100644
+--- a/src/counter.js
++++ b/src/counter.js
+@@ -1,7 +1,19 @@
+ let value = 0;
++let pending = [];
++
+ export function increment() {
+-  setTimeout(() => { value += 1; }, Math.random() * 30);
++  const done = new Promise((resolve) => {
++    setTimeout(() => { value += 1; resolve(); }, Math.random() * 30);
++  });
++  pending.push(done);
++  return done;
+ }
+-export function flush() { return Promise.resolve(); }
++
++export function flush() {
++  const waiting = Promise.all(pending);
++  pending = [];
++  return waiting;
++}
++
+ export function current() { return value; }
+-export function reset() { value = 0; }
++export function reset() { value = 0; }
+\ No newline at end of file

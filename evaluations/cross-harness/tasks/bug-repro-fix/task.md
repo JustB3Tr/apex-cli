@@ -1,0 +1,1 @@
+Run npm test in this project. The queue drops the wrong items when it overflows. It must keep the newest `capacity` items and return them in FIFO order. Fix src/queue.js and make the tests pass. Do not change the tests.

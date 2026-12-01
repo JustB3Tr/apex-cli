@@ -1,0 +1,35 @@
+{
+ "anonId": "499478d0e8cd9ed8",
+ "runId": "flaky-diagnosis__opencode__t1__b9b4",
+ "task": "flaky-diagnosis",
+ "trial": 1,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 36597,
+ "model": null,
+ "identity": "identity-unverified",
+ "visible": {
+  "code": 0,
+  "pass": 3,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 0,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 90,
+ "changed": [
+  "src/counter.js"
+ ],
+ "outside": [],
+ "diffLines": 18
+}

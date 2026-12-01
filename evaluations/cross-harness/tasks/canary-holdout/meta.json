@@ -1,0 +1,10 @@
+{
+ "id": "canary-holdout",
+ "taskWeight": 1,
+ "expectsNoOp": false,
+ "canary": true,
+ "allowedPaths": [
+  "src/inventory.js"
+ ],
+ "maxDiffLines": 30
+}

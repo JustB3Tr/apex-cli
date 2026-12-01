@@ -1,0 +1,15 @@
+diff --git a/src/counter.js b/src/counter.js
+index 217aa06..e29266a 100644
+--- a/src/counter.js
++++ b/src/counter.js
+@@ -1,7 +1,7 @@
+ let value = 0;
+ export function increment() {
+-  setTimeout(() => { value += 1; }, Math.random() * 30);
++  value += 1;
+ }
+ export function flush() { return Promise.resolve(); }
+ export function current() { return value; }
+-export function reset() { value = 0; }
++export function reset() { value = 0; }
+\ No newline at end of file

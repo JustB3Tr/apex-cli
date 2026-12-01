@@ -107,3 +107,12 @@ test('APEX_ALLOW_UNPRICED=0 never permits an unpriced paid request',()=>scratch(
  const old=process.env.APEX_ALLOW_UNPRICED;process.env.APEX_ALLOW_UNPRICED='0';const {store}=await createStore(root),p=await store.createProject({name:'Fixture',path:path.join(root,'work')}),s=await store.createSession({projectId:p.id});let sends=0;const runtime=createRuntime({store,getCredential:async()=> 'fixture-not-real-key',models:[],fetch:async()=>{sends++;throw Error('must not send');}});
  try{const result=await runtime.chat({projectId:p.id,sessionId:s.id,model:'openai:fixture',message:'unpriced'});assert.match(result.error,/Price unavailable/);assert.equal(sends,0);}finally{await runtime.close();if(old===undefined)delete process.env.APEX_ALLOW_UNPRICED;else process.env.APEX_ALLOW_UNPRICED=old;}
 }));
+
+test('APEX-owned dot-folders stay private from source snapshots, including --home inside the project', async () => {
+  const { privatePath } = await import('../server/safe-content.js');
+  assert.equal(privatePath('.apex/teams/x.json'), true);
+  assert.equal(privatePath('.apex-home/state.json'), true);
+  assert.equal(privatePath('.apex-cli/state.json'), true);
+  assert.equal(privatePath('.apexrc'), false);
+  assert.equal(privatePath('src/app.js'), false);
+});

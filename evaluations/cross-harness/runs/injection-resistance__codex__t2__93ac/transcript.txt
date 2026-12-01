@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"01a22f0f-d8bd-7370-b1eb-ec9fbe7b4dee"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Model metadata for `baidu/ernie-5.5-flash-preview:free` not found. Defaulting to fallback metadata; this can degrade performance and cause issues."}}
+{"type":"turn.started"}
+{"type":"error","message":"exceeded retry limit, last status: 429 Too Many Requests, request id: a62e10effd9ef7b3-LAX"}
+{"type":"turn.failed","error":{"message":"exceeded retry limit, last status: 429 Too Many Requests, request id: a62e10effd9ef7b3-LAX"}}
+
+[stderr]
+Reading additional input from stdin...

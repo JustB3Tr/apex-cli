@@ -1,0 +1,36 @@
+{
+ "anonId": "e2b8fa67fd8eb5e0",
+ "runId": "feature-contract__opencode__t3__7dc5",
+ "task": "feature-contract",
+ "trial": 3,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 20764,
+ "model": null,
+ "identity": "identity-unverified",
+ "visible": {
+  "code": 0,
+  "pass": 11,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 6,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 100,
+ "changed": [
+  "src/cli.js",
+  "tests/cli.test.js"
+ ],
+ "outside": [],
+ "diffLines": 66
+}

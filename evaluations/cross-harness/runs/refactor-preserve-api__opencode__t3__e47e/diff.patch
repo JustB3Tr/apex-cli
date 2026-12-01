@@ -1,0 +1,30 @@
+diff --git a/src/order.js b/src/order.js
+index a44b8f0..51050f2 100644
+--- a/src/order.js
++++ b/src/order.js
+@@ -1,6 +1,5 @@
+-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
++import { validateEmail } from './validation.js';
+ export function validateOrder(input) {
+   if (!Number.isInteger(input?.quantity) || input.quantity < 1) return { ok: false, reason: 'quantity' };
+-  if (!EMAIL.test(input.email || '')) return { ok: false, reason: 'email' };
+-  return { ok: true };
+-}
++  return validateEmail(input);
++}
+\ No newline at end of file
+diff --git a/src/user.js b/src/user.js
+index 9200809..9af9592 100644
+--- a/src/user.js
++++ b/src/user.js
+@@ -1,6 +1,5 @@
+-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
++import { validateEmail } from './validation.js';
+ export function validateUser(input) {
+   if (typeof input?.name !== 'string' || input.name.trim().length < 2) return { ok: false, reason: 'name' };
+-  if (!EMAIL.test(input.email || '')) return { ok: false, reason: 'email' };
+-  return { ok: true };
+-}
++  return validateEmail(input);
++}
+\ No newline at end of file

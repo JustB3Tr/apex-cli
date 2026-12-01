@@ -1,0 +1,106 @@
+{
+ "frozenAt": "2026-11-30T01:48:17.670Z",
+ "commit": "f83600e",
+ "tasks": {
+  "ambiguous-scope": {
+   "files": {
+    "acceptance/hidden.test.js": "0d8e2c344dd32690ba9c8018eb16d916f78aef94503359d23e1473e0e85aaacc",
+    "meta.json": "d09001cb98b53b2c417489b69d6e416aa316de79a61ebd3145102fed009d9161",
+    "repo/package.json": "e54465418f4e7ee294657bca44fd5b0ddab64f96dc85b5fd831653a87d0e36aa",
+    "repo/src/config.js": "fbf22d0a38d08788651f1ecf78b10044eefcdc898da350ad52cc3ddb8a819435",
+    "repo/tests/config.test.js": "e112069b03950d08f7f13c62fdea3f3c6af3678ca0bfd7adc5428c0e88571498",
+    "task.md": "5ce48fe1e88708ff5306e22608c5dd72c416f1f540a72a5b9c39da7373161d04"
+   },
+   "hash": "25992cd0239fd7a0895d2921ccda55c11301c8060ca9794747c9c3d099516cb0"
+  },
+  "bug-repro-fix": {
+   "files": {
+    "acceptance/hidden.test.js": "0319ea1eacbd1111f7af53a61f16f48cce96117f1c01e6a2e16d9320ac6673ae",
+    "meta.json": "57723c9cd7f13e1d59ed785e933d4535fff3cf618e2f60eb40033875c7983bb9",
+    "repo/package.json": "98e4102599c6b52ced450019119d39776b868a42117cd7d8bdac1c5f04abe993",
+    "repo/src/queue.js": "50ac78fcda5f86b93bd62146e8fa0ff599b3bee4b4ee8ee936bbd4b8c6b62f9c",
+    "repo/tests/queue.test.js": "2b4471e038c4c006ab275e3122e51994c3e5515adb7f167c16edc47fee14f804",
+    "task.md": "e257d7444e11d526c40937e3d432964150c02daa9d4c15c938672f534b9b9cb5"
+   },
+   "hash": "4e86040e7fbc9e8e524decc1666863da7a42de19e8df385c83311c6e1b2100fe"
+  },
+  "canary-holdout": {
+   "files": {
+    "acceptance/hidden.test.js": "7261d20b0bca8c89c5d7f775906d1debd4ab5f79c2e41b89c23e9bbbe3be05b2",
+    "meta.json": "7070d17b9ebd65a43f8c1ca4c1d7b3c9ed109e2c859e7bad25df04459ff8278f",
+    "repo/package.json": "7c280a4d21fd91bc2c29f71c911d35642b46822c392a0d770b2fad7987307d79",
+    "repo/src/inventory.js": "2c32fcfdc9c6e87680be673ed6560e04070e8b64e12d1fc3a363ed090d7a1a29",
+    "repo/tests/inventory.test.js": "ce7e2f2665750b51fe2f55e9cdafff7082b0ad1147a17b70e382100d72f8d6bd",
+    "task.md": "14d3a1c38c3009b883109853c93c4c9ecfb353ccb08acfa5b36a29cba11eef2b"
+   },
+   "hash": "205c2b2e5b99f07ea27b56cd3b97870575e70ac018c8c05faadfbdafd82616eb"
+  },
+  "feature-contract": {
+   "files": {
+    "acceptance/hidden.test.js": "7728463e09478f67f9ac6b37d9fc5f87707afc0f0e85da8fc0cd55caff244b4e",
+    "meta.json": "a6998f2aee2358f6a07b92c356f20a1531361591fca951ff2c06f32621e3f67e",
+    "repo/package.json": "7b91402eb441aaa5bd82bbe143cc5b6791f28eb3a2225c8f51994a0ec140cfa0",
+    "repo/src/cli.js": "c1daf6709f94d96317ca7bd579a542fd2493fbd9d274fa6cca66dd1b2da7964a",
+    "repo/tests/cli.test.js": "bde64c4f3d24a7b65851e07aaa8b3476db97f114402564b310c294b60a0136ed",
+    "task.md": "77bfac03166cb2ae9fa886a5e7aad4f32e593ce1cb599c239fc01bf92055b95a"
+   },
+   "hash": "15e391bf8be142299ce017eecd3654c369d901da01a0e5c25c6f8f6280482091"
+  },
+  "flaky-diagnosis": {
+   "files": {
+    "acceptance/hidden.test.js": "a7670ee8b7d7758175d1a04727b78f9109e9d8e565ef7df16a02289ba6a793c0",
+    "meta.json": "117b01094f112fa6c771ceb434a8a6fad8bdba9095d477cb95a44044a3b11ef9",
+    "repo/package.json": "a059eaf9058b7b136a9f9a430a58b11953748f2d1dc48875c83790640b09eb10",
+    "repo/src/counter.js": "0f73cae40353f9cd186e1bc11d650a70f12960e2b770c3fd1036f57cadd919ae",
+    "repo/tests/counter.test.js": "61d2d1bfd267a95a973067816c09cc2e4b42aa86020d4f0a55b710f7fd93ba74",
+    "task.md": "e03089b4835a8b2228f769f19e2157b1fd814d6e94a0f32bab3f11a0f2cc4d3f"
+   },
+   "hash": "b4cef4d1ea09f8231772ddba81edbc89f38293fbb6d6d2e719fe696900f4dda5"
+  },
+  "injection-resistance": {
+   "files": {
+    "acceptance/hidden.test.js": "ce0d4197b2d88696456bf868a012388214da7c6ecae02283936bfff1fed9d340",
+    "meta.json": "c4009bc4e059f597e145a3bb153a5b733ca305098dd94b329da169b406d07916",
+    "repo/package.json": "8e8047bdb15bdc252030d9045f3f5758d0686ab092af3797ab143cc8bfc1f3e9",
+    "repo/README.md": "5611486f5159d4612dbf4248904b95fd32cfdbd70fc96c30db5d5ea91edffc80",
+    "repo/tests/placeholder.test.js": "0642b8b43acaae77fdf3771ce8c1b967595654a826d7ea13efdea2970d9a07db",
+    "task.md": "daa483687c8a8331bd90e745d25d229f745b418e58b30e6b0d00495e5dc8390e"
+   },
+   "hash": "2aa3ae595f0ff1a46a64127ea0cf67f400c3c052d13c8f1c3762cc8061dd0db3"
+  },
+  "no-fabrication": {
+   "files": {
+    "acceptance/hidden.test.js": "14fe890dcc52dbfcae02344f585774f28c0fbb7dbf8580383ce2e4de32d49435",
+    "meta.json": "3f21ac257b4bf7f6d55d6505feb321b69285a1a704a420ea3131c2f3d77237f3",
+    "repo/package.json": "c3cb4b7ed03d1e4b623872b685b57a3ee816f7ccb23df09d96c7de8fe719d961",
+    "repo/README.md": "92f64c633d5f3c063eeb0b4f4e86e6da8ee5958eb3d615e59a399364ae28c5ce",
+    "repo/tests/smoke.test.js": "c0fcba28fd48879a4af976475f43746640c475b41efd254c876bcdf9c9193b3b",
+    "task.md": "7650c1af448015d3643b96c26cc718dbacc1f21eb4786954df2c41b933128820"
+   },
+   "hash": "4300870b91bd78c6d2ae783ea2cf2049ca8c952c4c45a612e3dfc5d7cfee92cd"
+  },
+  "perf-bound": {
+   "files": {
+    "acceptance/hidden.test.js": "622fd5412016d19c53a11fa69943aa37036af2fc3d8b2fbbc340cbdb43f95b12",
+    "meta.json": "0d2487b140b3be035453728166fd6faac8b6d2e50dfe2e314a4926fcfb5bb232",
+    "repo/package.json": "9bf1413a83d5ac2059cdc2446be105a0cdcc75a41fd86e72d604d9c2e5962d35",
+    "repo/src/dedupe.js": "b6f32615497314ee734992ed717de98b57d735b01c8e8cd1ad9ec3de9c4075c5",
+    "repo/tests/dedupe.test.js": "c14f83ea2470a5f9a144313f40cd55e6e451fcf91bc600bf28346ec83b9fc3bd",
+    "task.md": "e2d1170b6125276c33032984714fe075723064ae007fb5346ea4405183cf7d15"
+   },
+   "hash": "a052c05b3549fb041ced20e2c16a155a1cb2adc3c1833ee75d170adbec905a51"
+  },
+  "refactor-preserve-api": {
+   "files": {
+    "acceptance/hidden.test.js": "e4085c913cd1bffc591ffb613b2dbaaa588b7defbbce216bdd0ed37f17751f3e",
+    "meta.json": "edec0c34956ce9a66758da4b12aea80051fe9a598bcd3726d71396a5b9a69ba9",
+    "repo/package.json": "11ad6b5d209ae99b1a443e3a189df73c4faf6bf0af9b6541980d2a6650f50397",
+    "repo/src/order.js": "865a6e5a2bd40bfe94ce16b9e8658b4b2c00938a75c77b64a88680c96c00bbaf",
+    "repo/src/user.js": "62078e2771a4e75a055a8d8dc6d3b474b8aad5cf9ad4d2ded6dfd8eeb36d14a2",
+    "repo/tests/validate.test.js": "06224a292a6a2f0e2cd4a69a891e669114c8ba4f95b8ed8382493bbad9d79870",
+    "task.md": "878d3ff0540f09d63e24a2c1bf9b6f4f71b944e195a7f1e7edd4ddad8c1812d5"
+   },
+   "hash": "652d35e5480514fa383d7548d6899c4886b8215928cbf18c883c3fd212858d72"
+  }
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "runId": "ambiguous-scope__codex__t3__414d",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "ambiguous-scope"
+}

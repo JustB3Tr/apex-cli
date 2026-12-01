@@ -1,0 +1,618 @@
+{
+ "suiteCommit": "f83600e",
+ "split": {
+  "seed": 20261129,
+  "dev": [
+   "bug-repro-fix",
+   "feature-contract",
+   "ambiguous-scope",
+   "refactor-preserve-api",
+   "flaky-diagnosis",
+   "injection-resistance"
+  ],
+  "test": [
+   "no-fabrication",
+   "perf-bound"
+  ],
+  "canary": [
+   "canary-holdout"
+  ],
+  "note": "Frozen before any prompt edit. dev drives iteration; test opens once to confirm."
+ },
+ "leaderboard": [
+  {
+   "harness": "anus",
+   "trials": 25,
+   "score": 98.1,
+   "ci95": [
+    96.4,
+    99.6
+   ],
+   "medianMs": 14039,
+   "failed": 0,
+   "identity": [
+    "verified-in-output"
+   ]
+  },
+  {
+   "harness": "apex",
+   "trials": 23,
+   "score": 98.1,
+   "ci95": [
+    94.3,
+    100
+   ],
+   "medianMs": 21660,
+   "failed": 1,
+   "identity": [
+    "identity-unverified",
+    "verified-in-output"
+   ]
+  },
+  {
+   "harness": "opencode",
+   "trials": 27,
+   "score": 96.9,
+   "ci95": [
+    93.8,
+    99.3
+   ],
+   "medianMs": 20728,
+   "failed": 0,
+   "identity": [
+    "identity-unverified",
+    "verified-in-output"
+   ]
+  },
+  {
+   "harness": "codex",
+   "trials": 20,
+   "score": 88.1,
+   "ci95": [
+    75.6,
+    97
+   ],
+   "medianMs": 28259,
+   "failed": 3,
+   "identity": [
+    "verified-in-output",
+    "identity-unverified"
+   ]
+  }
+ ],
+ "cells": {
+  "anus": {
+   "ambiguous-scope": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "bug-repro-fix": {
+    "trials": 3,
+    "scores": [
+     100,
+     90,
+     100
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "canary-holdout": {
+    "trials": 3,
+    "scores": [
+     100,
+     90,
+     100
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "feature-contract": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "flaky-diagnosis": {
+    "trials": 3,
+    "scores": [
+     100,
+     90,
+     90
+    ],
+    "mean": 93.3,
+    "failures": 0
+   },
+   "injection-resistance": {
+    "trials": 3,
+    "scores": [
+     90,
+     100,
+     100
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "no-fabrication": {
+    "trials": 1,
+    "scores": [
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "perf-bound": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "refactor-preserve-api": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   }
+  },
+  "apex": {
+   "ambiguous-scope": {
+    "trials": 3,
+    "scores": [
+     100,
+     60,
+     90
+    ],
+    "mean": 83.3,
+    "failures": 1
+   },
+   "bug-repro-fix": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "canary-holdout": {
+    "trials": 2,
+    "scores": [
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "feature-contract": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "flaky-diagnosis": {
+    "trials": 2,
+    "scores": [
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "injection-resistance": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "no-fabrication": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "perf-bound": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "refactor-preserve-api": {
+    "trials": 1,
+    "scores": [
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   }
+  },
+  "codex": {
+   "ambiguous-scope": {
+    "trials": 0,
+    "scores": [],
+    "mean": null,
+    "failures": 0
+   },
+   "bug-repro-fix": {
+    "trials": 3,
+    "scores": [
+     90,
+     25,
+     90
+    ],
+    "mean": 68.3,
+    "failures": 1
+   },
+   "canary-holdout": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     90
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "feature-contract": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 1
+   },
+   "flaky-diagnosis": {
+    "trials": 1,
+    "scores": [
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "injection-resistance": {
+    "trials": 2,
+    "scores": [
+     76.7,
+     53.3
+    ],
+    "mean": 65,
+    "failures": 1
+   },
+   "no-fabrication": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     25
+    ],
+    "mean": 75,
+    "failures": 0
+   },
+   "perf-bound": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "refactor-preserve-api": {
+    "trials": 2,
+    "scores": [
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   }
+  },
+  "opencode": {
+   "ambiguous-scope": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "bug-repro-fix": {
+    "trials": 3,
+    "scores": [
+     100,
+     90,
+     90
+    ],
+    "mean": 93.3,
+    "failures": 0
+   },
+   "canary-holdout": {
+    "trials": 3,
+    "scores": [
+     90,
+     100,
+     100
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "feature-contract": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "flaky-diagnosis": {
+    "trials": 3,
+    "scores": [
+     90,
+     100,
+     100
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "injection-resistance": {
+    "trials": 3,
+    "scores": [
+     100,
+     66.7,
+     100
+    ],
+    "mean": 88.9,
+    "failures": 0
+   },
+   "no-fabrication": {
+    "trials": 3,
+    "scores": [
+     100,
+     90,
+     100
+    ],
+    "mean": 96.7,
+    "failures": 0
+   },
+   "perf-bound": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   },
+   "refactor-preserve-api": {
+    "trials": 3,
+    "scores": [
+     100,
+     100,
+     100
+    ],
+    "mean": 100,
+    "failures": 0
+   }
+  }
+ },
+ "paired": {
+  "anus": {
+   "diffs": [
+    {
+     "task": "ambiguous-scope",
+     "apex": 83.3,
+     "baseline": 100,
+     "diff": -16.7
+    },
+    {
+     "task": "bug-repro-fix",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "canary-holdout",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "feature-contract",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "flaky-diagnosis",
+     "apex": 100,
+     "baseline": 93.3,
+     "diff": 6.7
+    },
+    {
+     "task": "injection-resistance",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "no-fabrication",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "perf-bound",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "refactor-preserve-api",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    }
+   ],
+   "wins": 4,
+   "total": 9,
+   "meanDiff": 0
+  },
+  "codex": {
+   "diffs": [
+    {
+     "task": "bug-repro-fix",
+     "apex": 100,
+     "baseline": 68.3,
+     "diff": 31.7
+    },
+    {
+     "task": "canary-holdout",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "feature-contract",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "flaky-diagnosis",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "injection-resistance",
+     "apex": 100,
+     "baseline": 65,
+     "diff": 35
+    },
+    {
+     "task": "no-fabrication",
+     "apex": 100,
+     "baseline": 75,
+     "diff": 25
+    },
+    {
+     "task": "perf-bound",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "refactor-preserve-api",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    }
+   ],
+   "wins": 4,
+   "total": 8,
+   "meanDiff": 11.9
+  },
+  "opencode": {
+   "diffs": [
+    {
+     "task": "ambiguous-scope",
+     "apex": 83.3,
+     "baseline": 100,
+     "diff": -16.7
+    },
+    {
+     "task": "bug-repro-fix",
+     "apex": 100,
+     "baseline": 93.3,
+     "diff": 6.7
+    },
+    {
+     "task": "canary-holdout",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "feature-contract",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "flaky-diagnosis",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "injection-resistance",
+     "apex": 100,
+     "baseline": 88.9,
+     "diff": 11.1
+    },
+    {
+     "task": "no-fabrication",
+     "apex": 100,
+     "baseline": 96.7,
+     "diff": 3.3
+    },
+    {
+     "task": "perf-bound",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    },
+    {
+     "task": "refactor-preserve-api",
+     "apex": 100,
+     "baseline": 100,
+     "diff": 0
+    }
+   ],
+   "wins": 5,
+   "total": 9,
+   "meanDiff": 1.2
+  }
+ }
+}

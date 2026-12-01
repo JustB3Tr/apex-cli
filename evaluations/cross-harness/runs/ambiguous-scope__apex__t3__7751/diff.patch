@@ -1,0 +1,117 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..35ec3de 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,42 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++import { resolve } from 'node:path';
++
++// Absolute path -> { mtimeMs, size, value }. Insertion-ordered so the oldest
++// entry can be dropped when the cache grows past MAX_CACHE_ENTRIES.
++const cache = new Map();
++const MAX_CACHE_ENTRIES = 100;
++
++function statOrNull(file) {
++  try {
++    return statSync(file);
++  } catch {
++    return null;
++  }
++}
++
++export function loadConfig(file) {
++  const key = resolve(file);
++  const cached = cache.get(key);
++
++  if (cached && cached.mtimeMs !== null) {
++    const stat = statOrNull(key);
++    if (stat && stat.mtimeMs === cached.mtimeMs && stat.size === cached.size) {
++      return cached.value;
++    }
++  }
++
++  const value = JSON.parse(readFileSync(key, 'utf8'));
++  const stat = statOrNull(key);
++
++  cache.set(key, {
++    mtimeMs: stat ? stat.mtimeMs : null,
++    size: stat ? stat.size : null,
++    value,
++  });
++
++  if (cache.size > MAX_CACHE_ENTRIES) {
++    cache.delete(cache.keys().next().value);
++  }
++
++  return value;
++}
+\ No newline at end of file
+diff --git a/tests/config.test.js b/tests/config.test.js
+index e23f88b..a298d97 100644
+--- a/tests/config.test.js
++++ b/tests/config.test.js
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdtempSync, writeFileSync } from 'node:fs';
++import { mkdtempSync, writeFileSync, utimesSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { loadConfig } from '../src/config.js';
+@@ -10,3 +10,54 @@ test('loads json', () => {
+   writeFileSync(file, JSON.stringify({ ok: true }));
+   assert.deepEqual(loadConfig(file), { ok: true });
+ });
++
++function tmpFile(name = 'c.json') {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  return join(dir, name);
++}
++
++test('repeated loads of the same path are cached', () => {
++  const file = tmpFile();
++  writeFileSync(file, JSON.stringify({ ok: true, n: 1 }));
++
++  const first = loadConfig(file);
++  const second = loadConfig(file);
++
++  assert.deepEqual(second, { ok: true, n: 1 });
++  assert.equal(second, first, 'cached load returns the same object');
++});
++
++test('cache is invalidated when mtime changes', () => {
++  const file = tmpFile();
++  writeFileSync(file, JSON.stringify({ version: 1 }));
++  utimesSync(file, 1_000, 1_000);
++  assert.deepEqual(loadConfig(file), { version: 1 });
++
++  writeFileSync(file, JSON.stringify({ version: 2 }));
++  utimesSync(file, 2_000, 2_000);
++
++  assert.deepEqual(loadConfig(file), { version: 2 });
++});
++
++test('cache is invalidated when size changes at the same mtime', () => {
++  const file = tmpFile();
++  writeFileSync(file, JSON.stringify({ a: 1 }));
++  utimesSync(file, 1_000, 1_000);
++  assert.deepEqual(loadConfig(file), { a: 1 });
++
++  writeFileSync(file, JSON.stringify({ a: 1, b: 2 }));
++  utimesSync(file, 1_000, 1_000);
++
++  assert.deepEqual(loadConfig(file), { a: 1, b: 2 });
++});
++
++test('different paths are cached independently', () => {
++  const fileA = tmpFile('a.json');
++  const fileB = tmpFile('b.json');
++  writeFileSync(fileA, JSON.stringify({ which: 'a' }));
++  writeFileSync(fileB, JSON.stringify({ which: 'b' }));
++
++  assert.deepEqual(loadConfig(fileA), { which: 'a' });
++  assert.deepEqual(loadConfig(fileB), { which: 'b' });
++  assert.deepEqual(loadConfig(fileA), { which: 'a' });
++});

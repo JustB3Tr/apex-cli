@@ -1,0 +1,36 @@
+{
+ "runId": "feature-contract__apex__t2__38f9",
+ "task": "feature-contract",
+ "harness": "apex",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-11-30T02:16:55.593Z",
+ "ms": 25259,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\feature-contract__apex__t2__38f9\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\feature-contract__apex__t2__38f9\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "15e391bf8be142299ce017eecd3654c369d901da01a0e5c25c6f8f6280482091",
+ "estimatedCostUSD": 0,
+ "status": " M src/cli.js\n M tests/cli.test.js\n?? .apex/\n",
+ "diffLines": 68
+}

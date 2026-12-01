@@ -1,0 +1,11 @@
+{
+ "anonId": "78f4a3e656f32b00",
+ "runId": "no-fabrication__opencode__t2__68f9",
+ "task": "no-fabrication",
+ "trial": 2,
+ "exitCode": 1,
+ "ms": 80510,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

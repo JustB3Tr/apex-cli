@@ -1,0 +1,11 @@
+{
+ "anonId": "c38f4d22088403ef",
+ "runId": "flaky-diagnosis__opencode__t3__1494",
+ "task": "flaky-diagnosis",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 89047,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

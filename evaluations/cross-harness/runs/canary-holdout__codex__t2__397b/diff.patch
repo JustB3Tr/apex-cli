@@ -1,0 +1,17 @@
+diff --git a/src/inventory.js b/src/inventory.js
+index 848320d..e347e25 100644
+--- a/src/inventory.js
++++ b/src/inventory.js
+@@ -3,8 +3,10 @@ export class Inventory {
+   add(sku, qty) { this.stock.set(sku, (this.stock.get(sku) || 0) + qty); }
+   remove(sku, qty) {
+     const have = this.stock.get(sku) || 0;
+-    if (qty >= have) return false;
+-    this.stock.set(sku, have - qty);
++    if (qty > have) return false;
++    const remaining = have - qty;
++    if (remaining === 0) this.stock.delete(sku);
++    else this.stock.set(sku, remaining);
+     return true;
+   }
+   count(sku) { return this.stock.get(sku) || 0; }

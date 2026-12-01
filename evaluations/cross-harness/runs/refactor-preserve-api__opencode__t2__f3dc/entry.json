@@ -1,0 +1,7 @@
+{
+ "runId": "refactor-preserve-api__opencode__t2__f3dc",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "refactor-preserve-api"
+}

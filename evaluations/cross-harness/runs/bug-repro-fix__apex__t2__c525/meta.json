@@ -1,0 +1,36 @@
+{
+ "runId": "bug-repro-fix__apex__t2__c525",
+ "task": "bug-repro-fix",
+ "harness": "apex",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": null,
+ "identity": "identity-unverified",
+ "startedAt": "2026-12-01T00:44:16.385Z",
+ "ms": 15581,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "0.20.0",
+ "argv": [
+  "C:\\Program Files\\nodejs\\node.exe",
+  "C:\\projects\\apex-cli\\bin\\apex.js",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\bug-repro-fix__apex__t2__c525\\workspace",
+  "-p",
+  "<task.md>",
+  "--model",
+  "openrouter:baidu/ernie-5.5-flash-preview:free",
+  "--json",
+  "--permissions",
+  "bypass",
+  "--home",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\bug-repro-fix__apex__t2__c525\\config\\apex"
+ ],
+ "envKeys": [
+  "APEX_HOME"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "4e86040e7fbc9e8e524decc1666863da7a42de19e8df385c83311c6e1b2100fe",
+ "estimatedCostUSD": 0,
+ "status": " M src/queue.js\n?? .apex/\n",
+ "diffLines": 14
+}

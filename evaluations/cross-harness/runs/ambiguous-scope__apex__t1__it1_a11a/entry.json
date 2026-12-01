@@ -1,0 +1,7 @@
+{
+ "runId": "ambiguous-scope__apex__t1__it1_a11a",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "ambiguous-scope"
+}

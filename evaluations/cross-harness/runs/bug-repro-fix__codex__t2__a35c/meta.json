@@ -1,0 +1,34 @@
+{
+ "runId": "bug-repro-fix__codex__t2__a35c",
+ "task": "bug-repro-fix",
+ "harness": "codex",
+ "trial": 2,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-12-01T00:31:53.943Z",
+ "ms": 26399,
+ "exitCode": 1,
+ "timedOut": false,
+ "harnessVersion": "codex-cli 0.160.0",
+ "argv": [
+  "codex",
+  "exec",
+  "-C",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\bug-repro-fix__codex__t2__a35c\\workspace",
+  "--skip-git-repo-check",
+  "--json",
+  "--ephemeral",
+  "--dangerously-bypass-approvals-and-sandbox",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "CODEX_HOME",
+  "OPENROUTER_API_KEY"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "4e86040e7fbc9e8e524decc1666863da7a42de19e8df385c83311c6e1b2100fe",
+ "estimatedCostUSD": 0,
+ "status": "",
+ "diffLines": 0
+}

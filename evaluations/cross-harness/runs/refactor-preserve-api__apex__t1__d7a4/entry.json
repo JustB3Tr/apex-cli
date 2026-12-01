@@ -1,0 +1,7 @@
+{
+ "runId": "refactor-preserve-api__apex__t1__d7a4",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "refactor-preserve-api"
+}

@@ -1,0 +1,11 @@
+{
+ "anonId": "c8619c38a9ad055e",
+ "runId": "ambiguous-scope__apex__t3__68d1",
+ "task": "ambiguous-scope",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 1277,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

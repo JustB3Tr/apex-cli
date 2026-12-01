@@ -1,0 +1,84 @@
+diff --git a/src/config.js b/src/config.js
+index a634785..81ec8e6 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -1,2 +1,22 @@
+-import { readFileSync } from 'node:fs';
+-export function loadConfig(file) { return JSON.parse(readFileSync(file, 'utf8')); }
++import { readFileSync, statSync } from 'node:fs';
++import { resolve } from 'node:path';
++
++// key -> { stamp, value }; stamp is mtimeMs + size so a changed file is
++// re-read while an untouched file is served from memory.
++const cache = new Map();
++
++export function loadConfig(file) {
++  const key = resolve(file);
++  const stat = statSync(key);
++  const stamp = `${stat.mtimeMs}:${stat.size}`;
++  const hit = cache.get(key);
++  if (hit !== undefined && hit.stamp === stamp) return hit.value;
++
++  const value = JSON.parse(readFileSync(key, 'utf8'));
++  cache.set(key, { stamp, value });
++  return value;
++}
++
++export function clearConfigCache() {
++  cache.clear();
++}
+\ No newline at end of file
+diff --git a/tests/config.test.js b/tests/config.test.js
+index e23f88b..1b80e94 100644
+--- a/tests/config.test.js
++++ b/tests/config.test.js
+@@ -3,10 +3,48 @@ import assert from 'node:assert/strict';
+ import { mkdtempSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+-import { loadConfig } from '../src/config.js';
++import { loadConfig, clearConfigCache } from '../src/config.js';
+ test('loads json', () => {
+   const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
+   const file = join(dir, 'c.json');
+   writeFileSync(file, JSON.stringify({ ok: true }));
+   assert.deepEqual(loadConfig(file), { ok: true });
+ });
++
++test('caches repeated loads of the same path', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, JSON.stringify({ ok: true }));
++  const first = loadConfig(file);
++  assert.equal(loadConfig(file), first);
++  // relative and absolute spellings share one cache entry
++  assert.equal(loadConfig(join(dir, '.', 'c.json')), first);
++});
++
++test('re-reads when the file changes', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, JSON.stringify({ ok: true }));
++  assert.deepEqual(loadConfig(file), { ok: true });
++  writeFileSync(file, JSON.stringify({ ok: false, extra: 1 }));
++  assert.deepEqual(loadConfig(file), { ok: false, extra: 1 });
++});
++
++test('clearConfigCache forces a reload', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, JSON.stringify({ ok: true }));
++  const first = loadConfig(file);
++  clearConfigCache();
++  assert.notEqual(loadConfig(file), first);
++  assert.deepEqual(loadConfig(file), { ok: true });
++});
++
++test('does not cache parse failures', () => {
++  const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
++  const file = join(dir, 'c.json');
++  writeFileSync(file, '{ not json');
++  assert.throws(() => loadConfig(file));
++  writeFileSync(file, JSON.stringify({ ok: true }));
++  assert.deepEqual(loadConfig(file), { ok: true });
++});

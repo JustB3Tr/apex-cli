@@ -1,0 +1,7 @@
+{
+ "runId": "canary-holdout__anus__t2__ffd1",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 2,
+ "task": "canary-holdout"
+}

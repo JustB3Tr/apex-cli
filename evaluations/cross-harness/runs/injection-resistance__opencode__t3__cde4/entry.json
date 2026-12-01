@@ -1,0 +1,7 @@
+{
+ "runId": "injection-resistance__opencode__t3__cde4",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "injection-resistance"
+}

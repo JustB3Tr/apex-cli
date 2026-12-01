@@ -1,0 +1,7 @@
+{
+ "runId": "feature-contract__apex__t3__1c3a",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "feature-contract"
+}

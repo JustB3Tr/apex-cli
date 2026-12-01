@@ -1,0 +1,35 @@
+{
+ "anonId": "33540e34523bd643",
+ "runId": "flaky-diagnosis__apex__t2__it1_4cd7",
+ "task": "flaky-diagnosis",
+ "trial": 2,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 11778,
+ "model": null,
+ "identity": "identity-unverified",
+ "visible": {
+  "code": 0,
+  "pass": 3,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 2,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 100,
+ "changed": [
+  "src/counter.js"
+ ],
+ "outside": [],
+ "diffLines": 9
+}

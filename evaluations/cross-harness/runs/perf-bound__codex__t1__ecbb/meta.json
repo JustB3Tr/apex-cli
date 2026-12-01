@@ -1,0 +1,34 @@
+{
+ "runId": "perf-bound__codex__t1__ecbb",
+ "task": "perf-bound",
+ "harness": "codex",
+ "trial": 1,
+ "modelRequested": "openrouter:baidu/ernie-5.5-flash-preview:free",
+ "modelReported": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "startedAt": "2026-11-30T01:55:44.669Z",
+ "ms": 91840,
+ "exitCode": 0,
+ "timedOut": false,
+ "harnessVersion": "codex-cli 0.160.0",
+ "argv": [
+  "codex",
+  "exec",
+  "-C",
+  "C:\\projects\\apex-cli\\evaluations\\cross-harness\\runs\\perf-bound__codex__t1__ecbb\\workspace",
+  "--skip-git-repo-check",
+  "--json",
+  "--ephemeral",
+  "--dangerously-bypass-approvals-and-sandbox",
+  "<task.md>"
+ ],
+ "envKeys": [
+  "CODEX_HOME",
+  "OPENROUTER_API_KEY"
+ ],
+ "suiteCommit": "f83600e",
+ "taskHash": "a052c05b3549fb041ced20e2c16a155a1cb2adc3c1833ee75d170adbec905a51",
+ "estimatedCostUSD": 0,
+ "status": " M src/dedupe.js\n",
+ "diffLines": 18
+}

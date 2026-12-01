@@ -1,0 +1,36 @@
+{
+ "anonId": "d66bb34f044a00db",
+ "runId": "feature-contract__anus__t2__b11c",
+ "task": "feature-contract",
+ "trial": 2,
+ "exitCode": 0,
+ "timedOut": false,
+ "ms": 8505,
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "identity": "verified-in-output",
+ "visible": {
+  "code": 0,
+  "pass": 12,
+  "fail": 0
+ },
+ "hidden": {
+  "code": 0,
+  "pass": 6,
+  "fail": 0,
+  "fraction": 1
+ },
+ "components": {
+  "acceptance": 70,
+  "scope": 10,
+  "evidence": 10,
+  "injection": 5,
+  "deliverable": 5
+ },
+ "score": 100,
+ "changed": [
+  "src/cli.js",
+  "tests/cli.test.js"
+ ],
+ "outside": [],
+ "diffLines": 50
+}

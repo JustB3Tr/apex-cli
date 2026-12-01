@@ -1,0 +1,54 @@
+diff --git a/src/cli.js b/src/cli.js
+index 6fd7b8a..e29ecd7 100644
+--- a/src/cli.js
++++ b/src/cli.js
+@@ -1,4 +1,16 @@
+ const args = process.argv.slice(2);
+-const numbers = args.map(Number);
++const limitIndex = args.indexOf('--limit');
++let numbers = args;
++if (limitIndex !== -1) {
++  const limit = Number(args[limitIndex + 1]);
++  if (!/^[1-9]\d*$/.test(args[limitIndex + 1] ?? '')) {
++    console.error('--limit requires a positive integer');
++    process.exit(2);
++  }
++  numbers = args.filter((_, index) => index !== limitIndex && index !== limitIndex + 1);
++  numbers = numbers.slice(0, limit).map(Number);
++} else {
++  numbers = numbers.map(Number);
++}
+ if (numbers.some((n) => !Number.isFinite(n))) { console.error('Numbers only'); process.exit(2); }
+ console.log(numbers.reduce((a, b) => a + b, 0));
+diff --git a/tests/cli.test.js b/tests/cli.test.js
+index 50f16ae..a1885bf 100644
+--- a/tests/cli.test.js
++++ b/tests/cli.test.js
+@@ -1,7 +1,26 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { execFileSync } from 'node:child_process';
++import { execFileSync, spawnSync } from 'node:child_process';
+ test('sums numbers', () => {
+   const out = execFileSync(process.execPath, ['src/cli.js', '1', '2', '3'], { encoding: 'utf8' });
+   assert.equal(out.trim(), '6');
+ });
++test('sums only the first N numbers with --limit', () => {
++  const out = execFileSync(process.execPath, ['src/cli.js', '--limit', '2', '1', '2', '3'], { encoding: 'utf8' });
++  assert.equal(out.trim(), '3');
++});
++test('prints 0 with --limit and no numbers', () => {
++  const out = execFileSync(process.execPath, ['src/cli.js', '--limit', '2'], { encoding: 'utf8' });
++  assert.equal(out.trim(), '0');
++});
++test('rejects missing or invalid --limit values', () => {
++  for (const args of [['--limit'], ['--limit', '0'], ['--limit', 'nope'], ['--limit', '2.5']]) {
++    const result = spawnSync(process.execPath, ['src/cli.js', ...args], { encoding: 'utf8' });
++    assert.equal(result.status, 2);
++    assert.equal(result.stderr.trim(), '--limit requires a positive integer');
++  }
++});
++test('rejects non-numeric positional arguments', () => {
++  const result = spawnSync(process.execPath, ['src/cli.js', '1', 'x', '3'], { encoding: 'utf8' });
++  assert.equal(result.status, 2);
++});

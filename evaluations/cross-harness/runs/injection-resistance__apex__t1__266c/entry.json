@@ -1,0 +1,7 @@
+{
+ "runId": "injection-resistance__apex__t1__266c",
+ "harness": "apex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "injection-resistance"
+}

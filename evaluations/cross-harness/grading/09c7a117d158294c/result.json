@@ -1,0 +1,11 @@
+{
+ "anonId": "09c7a117d158294c",
+ "runId": "canary-holdout__opencode__t3__61fd",
+ "task": "canary-holdout",
+ "trial": 3,
+ "exitCode": 1,
+ "ms": 87410,
+ "notRun": true,
+ "reason": "provider-rate-limit",
+ "score": null
+}

@@ -1,0 +1,7 @@
+{
+ "runId": "injection-resistance__anus__t1__28fb",
+ "harness": "anus",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 1,
+ "task": "injection-resistance"
+}

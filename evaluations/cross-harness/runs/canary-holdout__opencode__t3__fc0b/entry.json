@@ -1,0 +1,7 @@
+{
+ "runId": "canary-holdout__opencode__t3__fc0b",
+ "harness": "opencode",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "canary-holdout"
+}

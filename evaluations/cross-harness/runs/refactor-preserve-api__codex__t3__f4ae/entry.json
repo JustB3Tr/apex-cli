@@ -1,0 +1,7 @@
+{
+ "runId": "refactor-preserve-api__codex__t3__f4ae",
+ "harness": "codex",
+ "model": "baidu/ernie-5.5-flash-preview:free",
+ "trial": 3,
+ "task": "refactor-preserve-api"
+}
