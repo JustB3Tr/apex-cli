@@ -2,6 +2,7 @@
 
 - **Configuration checkpoints** (Home -> Set up -> Configuration checkpoints): save the settings you are happy with now and return to them later. A checkpoint holds only the model, mode, permissions, effort, spending limit, context policy, cache timer, animation, provider endpoints and custom provider definitions. Credentials, chats, files, rooms and account state are never part of one, and a restore asks first and shows exactly which settings would change.
 - **The setup checklist stopped being wallpaper**: it now lists only what is genuinely not ready - no model, a provider key that is neither saved nor in the environment, a paid provider without a spending limit - and every row names the command that fixes it. In a wide terminal the rows are clickable and run that command.
+- **The plain terminal now shows where a menu sits**: breadcrumbs such as Home > Set up appear above the title, so the plain mode reads like the rich one.
 - **The Home menu works in plain mode**: over SSH, on a dumb terminal or with `--plain`, `/home` lists the same doors as a numbered menu, so pins, aliases and checkpoints are reachable without a rich terminal. The full command list is still left out there, because a plain terminal reads rather than browses.
 - A restored configuration takes effect in the running terminal, not only in the stored settings.
 - A personal alias whose target is not available - a disabled plugin, for example - says so instead of failing as an unknown command, and Home shows that alias as unavailable rather than hiding it.

@@ -18,3 +18,18 @@ test('the welcome offers a question-first path',async()=>{const writes=[];const 
 test('the tour is five cards and returns to Home',async()=>{const answers=['check','tour','next','next','next','next','next',null],titles=[];await homeMenu({ui:{commands:[{command:'/doctor'}],dialog:async o=>{titles.push(o.title);return answers.shift();}},dispatch:async()=>{}});assert.deepEqual(titles.slice(0,7),['Home','Check','Tour · 1 of 5','Tour · 2 of 5','Tour · 3 of 5','Tour · 4 of 5','Tour · 5 of 5']);assert.equal(titles.length,8);assert.equal(titles[7],'Home');});
 test('the tour is a registered command',()=>{assert.ok(commandCatalog(FULL_HELP).some(row=>row.command==='/tour'));});
 test('an unknown command points at the nearest one',()=>{assert.equal(suggestCommand('/modle',[{command:'/mode'},{command:'/model'}]),'Did you mean /model? Type /home to search every command.');assert.equal(suggestCommand('/zzzz',[{command:'/model'}]),'Type /home to search every command.');assert.equal(suggestCommand('/model',[{command:'/model'}]),'');assert.equal(suggestCommand('hello',[{command:'/model'}]),'');});
+
+test('the plain terminal shows where a menu sits',async()=>{
+ const {PlainTerminalUI}=await import('../cli/plain-terminal.js');
+ const {PassThrough}=await import('node:stream');
+ const input=new PassThrough(),output=new PassThrough();let text='';
+ output.on('data',chunk=>{text+=chunk.toString();});
+ const ui=new PlainTerminalUI(input,output);
+ try{
+  const answer=ui.dialog({title:'Set up',path:['Home','Set up'],items:[{value:'model',label:'Model and effort'},{value:'back',label:'Back'}]});
+  input.write('1\n');
+  assert.equal(await answer,'model');
+  assert.match(text,/Home > Set up/);
+  assert.match(text,/Set up/);
+ }finally{ui.close();input.destroy();output.destroy();}
+});
