@@ -37,10 +37,25 @@ test('repository retrieval rejects traversal/private aliases and skips junction 
  try{await put(outside,'secret.txt','outside needle');await put(root,'.apex/private.md','private needle');await symlink(outside,path.join(root,'escape'),process.platform==='win32'?'junction':'dir');await symlink(path.join(root,'.apex'),path.join(root,'alias'),process.platform==='win32'?'junction':'dir');const repo=repositoryTools(root);assert.equal((await repo.searchText({query:'needle'})).matches.length,0);await assert.rejects(()=>repo.searchText({query:'needle',path:'escape'}),/Symlink/);await assert.rejects(()=>repo.findFiles({path:'..'}),/escapes/);await assert.rejects(()=>repo.findFiles({path:'alias'}),/Sensitive/);await assert.rejects(()=>fileReadRange(root,'escape/secret.txt'),/Symlink/);}finally{await rm(outside,{recursive:true,force:true});}
 }));
 
+test('a patch refusal names the fault so the caller can correct it',()=>scratch(async root=>{
+const source='const answer = 1;'+String.fromCharCode(10);await put(root,'src/value.js',source);const hash=digest(source);
+await assert.rejects(()=>filePatch(root,'src/value.js',{expectedHash:hash,replacements:[{search:'answer = 1',replace:'answer = 2'}]}),e=>/oldText/.test(e.message)&&/newText/.test(e.message)&&/search, replace/.test(e.message));
+await assert.rejects(()=>filePatch(root,'src/value.js',{expectedHash:hash,replacements:['answer = 1']}),e=>/oldText/.test(e.message));
+await assert.rejects(()=>filePatch(root,'src/value.js',{expectedHash:hash,replacements:[{oldText:'',newText:'x'}]}),e=>/oldText/.test(e.message));
+assert.equal(await readFile(path.join(root,'src/value.js'),'utf8'),source);
+}));
+
 test('guarded patch checks live hash, preserves backup and refuses stale or ambiguous sources',()=>scratch(async root=>{
  const original='const answer = 1;\n';await put(root,'src/value.js',original);const changed=await filePatch(root,'src/value.js',{expectedHash:digest(original),replacements:[{oldText:'answer = 1',newText:'answer = 2'}]},{scopes:['src']});assert.equal(await readFile(path.join(root,'src/value.js'),'utf8'),'const answer = 2;\n');assert.equal(await readFile(changed.backup,'utf8'),original);assert.equal(changed.sourceSHA256,digest('const answer = 2;\n'));
  await put(root,'src/value.js','user wrote this');await assert.rejects(()=>filePatch(root,'src/value.js',{expectedHash:changed.sourceSHA256,content:'lost user edit'}),/Source changed/);assert.equal(await readFile(path.join(root,'src/value.js'),'utf8'),'user wrote this');
- await put(root,'repeat.txt','same same');await assert.rejects(()=>filePatch(root,'repeat.txt',{expectedHash:digest('same same'),replacements:[{oldText:'same',newText:'different'}]}),/exactly once/);assert.equal(await readFile(path.join(root,'repeat.txt'),'utf8'),'same same');
+await put(root,'repeat.txt','same same');
+// An unmatched or ambiguous literal must say so. It used to be applied first and then
+// rejected, which surfaced as a stale-hash error and sent the caller to re-read a file
+// whose hash had never been wrong. Nothing is written unless the whole batch lands.
+await assert.rejects(()=>filePatch(root,'repeat.txt',{expectedHash:digest('same same'),replacements:[{oldText:'same',newText:'different'}]}),e=>e.code==='PATCH_TEXT_AMBIGUOUS'&&/matches 2 places/.test(e.message));
+await assert.rejects(()=>filePatch(root,'repeat.txt',{expectedHash:digest('same same'),replacements:[{oldText:'absent',newText:'x'}]}),e=>e.code==='PATCH_TEXT_NOT_FOUND');
+assert.equal(await readFile(path.join(root,'repeat.txt'),'utf8'),'same same');
+ await put(root,'repeat.txt','same same');// An ambiguous literal must say so. It used to be applied first and then rejected,// which surfaced as a stale-hash error and sent the caller to re-read a file whose// hash had never been wrong.await assert.rejects(()=>filePatch(root,'repeat.txt',{expectedHash:digest('same same'),replacements:[{oldText:'same',newText:'different'}]}),e=>e.code==='PATCH_TEXT_AMBIGUOUS'&&/appears 2 times/.test(e.message));await assert.rejects(()=>filePatch(root,'repeat.txt',{expectedHash:digest('same same'),replacements:[{oldText:'absent',newText:'x'}]}),e=>e.code==='PATCH_TEXT_NOT_FOUND');// A bad literal after a good one is still nothing applied, and still not a hash error.await assert.rejects(()=>filePatch(root,'repeat.txt',{expectedHash:digest('same same'),replacements:[{oldText:'same same',newText:'ok'},{oldText:'same',newText:'x'}]}),e=>e.code==='PATCH_TEXT_AMBIGUOUS');assert.equal(await readFile(path.join(root,'repeat.txt'),'utf8'),'same same');assert.equal(await readFile(path.join(root,'repeat.txt'),'utf8'),'same same');
  const created=await filePatch(root,'src/new.txt',{expectedHash:null,content:'fresh'},{scopes:['src']});assert.equal(created.beforeSHA256,null);await assert.rejects(()=>filePatch(root,'src/new.txt',{expectedHash:null,content:'overwrite'}),/Source changed/);await assert.rejects(()=>filePatch(root,'.env',{expectedHash:null,content:'bad'}),/Sensitive/);await assert.rejects(()=>filePatch(root,'unowned.txt',{expectedHash:null,content:'bad'},{scopes:['src']}),/ownership/);
 }));
 

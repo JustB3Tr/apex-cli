@@ -101,17 +101,30 @@ export async function filePatch(root,target,{expectedHash,replacements,content}=
   if(content!==undefined){if(typeof content!=='string'||Buffer.byteLength(content)>200000)throw Error('New content exceeds 200KB');if(replacements!==undefined)throw Error('Choose content or replacements');after=content;if(bom&&!after.startsWith('\uFEFF'))after='\uFEFF'+after;}
   else{
    if(before===null)throw Error('Creating a file requires content and expectedHash:null');if(!Array.isArray(replacements)||replacements.length<1||replacements.length>20)throw Error('Choose 1-20 exact replacements');after=oldText;
-   for(const r of replacements){
-     if(!r||typeof r.oldText!=='string'||!r.oldText||typeof r.newText!=='string'||Buffer.byteLength(r.oldText)+Buffer.byteLength(r.newText)>200000)throw Error('Invalid bounded replacement');
-     if(r.expectedOccurrences!==undefined){
-      if(!Number.isSafeInteger(r.expectedOccurrences)||r.expectedOccurrences<1||r.expectedOccurrences>10000)throw Error('Expected occurrences must be an integer from 1 to 10000');
-      let count=0,at=0;while((at=after.indexOf(r.oldText,at))>=0){count++;if(count>r.expectedOccurrences)break;at+=r.oldText.length;}
-      if(count!==r.expectedOccurrences)throw Error('Literal occurrence count changed; no patch applied. Re-read and count exact non-overlapping matches.');
-      if(Buffer.byteLength(after)+count*(Buffer.byteLength(r.newText)-Buffer.byteLength(r.oldText))>2000000)throw Error('Patched file exceeds 2MB');
-      after=after.split(r.oldText).join(r.newText);
-     }else{const first=after.indexOf(r.oldText);if(first<0||after.indexOf(r.oldText,first+1)>=0)throw Error('Replacement must match exactly once; include more source context');after=after.slice(0,first)+r.newText+after.slice(first+r.oldText.length);}
-    }
-  }
+for(const r of replacements){
+if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Each replacement must be an object with the two string fields oldText and newText');
+// Name the fields. A model that guesses {search,replace} used to get only 'Invalid bounded
+// replacement', had nothing to correct against, and spent its whole turn retrying.
+if(typeof r.oldText!=='string'||!r.oldText||typeof r.newText!=='string')throw Error('Each replacement needs string fields oldText (the exact text to find) and newText (what to put there). Received keys: '+(Object.keys(r).join(', ')||'none')+'.');
+if(Buffer.byteLength(r.oldText)+Buffer.byteLength(r.newText)>200000)throw Error('A single replacement may not exceed 200 KB');
+// Each replacement is resolved against the text as it stands after the earlier
+// ones, so a batch edits exactly the file the caller read. Say which of the three
+// ways a literal can miss instead of one generic refusal: a model that is told
+// only "must match exactly once" cannot tell an absent string from a repeated one,
+// and tends to retry the same guess. Nothing is written unless the whole batch lands.
+let count=0,at=0;while((at=after.indexOf(r.oldText,at))>=0){count++;at+=r.oldText.length;}
+if(count===0)throw Object.assign(Error('No part of this file matches that oldText, so nothing was applied. Re-read the file and copy the exact text, including indentation.'),{code:'PATCH_TEXT_NOT_FOUND'});
+if(r.expectedOccurrences!==undefined){
+if(!Number.isSafeInteger(r.expectedOccurrences)||r.expectedOccurrences<1||r.expectedOccurrences>10000)throw Error('Expected occurrences must be an integer from 1 to 10000');
+if(count!==r.expectedOccurrences)throw Object.assign(Error('Literal occurrence count changed; no patch applied. Found '+count+' matches, expected '+r.expectedOccurrences+'. Re-read and count exact non-overlapping matches.'),{code:'PATCH_TEXT_COUNT'});
+if(Buffer.byteLength(after)+count*(Buffer.byteLength(r.newText)-Buffer.byteLength(r.oldText))>2000000)throw Error('Patched file exceeds 2MB');
+after=after.split(r.oldText).join(r.newText);
+}else{
+if(count>1)throw Object.assign(Error('That oldText matches '+count+' places here, so it is ambiguous and nothing was applied. Include more surrounding text so it matches once, or pass expectedOccurrences:'+count+' to replace all '+count+'.'),{code:'PATCH_TEXT_AMBIGUOUS'});
+const first=after.indexOf(r.oldText);after=after.slice(0,first)+r.newText+after.slice(first+r.oldText.length);
+}
+}
+ }
   const next=Buffer.from(after);if(next.length>2000000)throw Error('Patched file exceeds 2MB');if(before?.equals(next))return {path:target,changed:false,sourceSHA256:expectedHash};
   await mkdir(path.dirname(p),{recursive:true});temp=path.join(path.dirname(p),'.'+path.basename(p)+'.apex-patch-'+randomUUID()+'.tmp');await writeFile(temp,next,{flag:'wx',mode:before?(await stat(p)).mode:0o600});
   if(before!==null){const folder=await scopedPath(base,'.apex/patch-backups/'+randomUUID(),{write:true});await mkdir(folder,{recursive:true});backup=path.join(folder,path.basename(p));await rename(p,backup);captured=true;let capturedHash;try{capturedHash=digest(await readBoundedFile(backup,2000000));}catch{try{await link(backup,p);}catch{}throw Error('Source changed during patch; latest version retained at '+backup);}if(capturedHash!==expectedHash){try{await link(backup,p);}catch{}throw Error('Source changed during patch; latest version retained at '+backup);}}

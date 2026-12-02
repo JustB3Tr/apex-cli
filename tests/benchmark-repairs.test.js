@@ -71,7 +71,7 @@ test('runtime blocks a third failed verification even when the model changes its
 
 test('global literal patches require the exact occurrence count and preserve unique-match defaults',()=>fixture(async({project})=>{
  await writeFile(path.join(project.path,'README.md'),'foo foo foo');const before=await fileReadSnapshot(project.path,'README.md');
- await assert.rejects(()=>filePatch(project.path,'README.md',{expectedHash:before.sourceSHA256,replacements:[{oldText:'foo',newText:'bar'}]}),/exactly once/);
+ await assert.rejects(()=>filePatch(project.path,'README.md',{expectedHash:before.sourceSHA256,replacements:[{oldText:'foo',newText:'bar'}]}),e=>e.code==='PATCH_TEXT_AMBIGUOUS'&&/matches 3 places/.test(e.message));
  await assert.rejects(()=>filePatch(project.path,'README.md',{expectedHash:before.sourceSHA256,replacements:[{oldText:'foo',newText:'bar',expectedOccurrences:2}]}),/count changed/);
  assert.equal(await readFile(path.join(project.path,'README.md'),'utf8'),'foo foo foo');
  await filePatch(project.path,'README.md',{expectedHash:before.sourceSHA256,replacements:[{oldText:'foo',newText:'bar',expectedOccurrences:3}]});assert.equal(await readFile(path.join(project.path,'README.md'),'utf8'),'bar bar bar');

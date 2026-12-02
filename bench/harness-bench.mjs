@@ -120,7 +120,10 @@ async function apexRun(dir,prompt){
   return {ms:Date.now()-started,calls:null,tokens:usage?{in:Number(usage[1]),out:Number(usage[2])}:null,transcript:text.slice(-400)};
  }catch(error){
   const text=String(error.stdout||'')+String(error.stderr||'')+error.message;
-  return {ms:Date.now()-started,calls:null,tokens:null,transcript:text.slice(-400)};
+// A failed run still burned tokens. The usage line prints only on success, so read
+// it from the captured output rather than reporting null for every failure.
+const usage=/\b(\d+) in \/ (\d+) out/.exec(text);
+return {ms:Date.now()-started,calls:null,tokens:usage?{in:Number(usage[1]),out:Number(usage[2])}:null,transcript:text.slice(-400)};
  }finally{await rm(home,{recursive:true,force:true});}
 }
 
