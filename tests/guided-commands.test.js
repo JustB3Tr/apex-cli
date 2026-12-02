@@ -82,3 +82,14 @@ test('room wizard reuses known server addresses without asking for an IP',()=>fi
  const control=guidedCommands({store,project:()=>project,ui:{dialog:async o=>{assert.ok(o.items.some(i=>i.value==='https://collab.example'));return answers.shift();}},dispatch:async line=>sent.push(line)});
  await control('/room','create');assert.deepEqual(sent,['/room create https://collab.example']);
 }));
+
+test('plain mode keeps the home doors and drops the command wall',()=>fixture(async({store,project})=>{
+ const sent=[],titles=[];let items=null;
+ const control=guidedCommands({store,project:()=>project,ui:{plain:true,commands:[{command:'/room',description:'Rooms'}],dialog:async o=>{titles.push(o.title);if(o.title==='Home')items=o.items;return null;}},dispatch:async line=>sent.push(line)});
+ await control('/home');
+ assert.deepEqual(titles,['Home']);
+ assert.ok(items.some(i=>i.value==='my-apex'),'personal settings are reachable without a rich terminal');
+ assert.ok(items.some(i=>i.value==='setup'));
+ assert.ok(!items.some(i=>i.value==='all'),'a plain terminal does not print every command');
+ assert.deepEqual(sent,[]);
+}));

@@ -38,7 +38,7 @@ export async function homeMenu(c){
  const common=['/setup','/model','/permissions','/effort','/new','/resume','/room','/mcp','/vault','/usage'];
  const all=commands.filter(x=>x.command&&!['/help','/menu'].includes(x.command)).sort((a,b)=>(common.includes(a.command)?common.indexOf(a.command):100)-(common.includes(b.command)?common.indexOf(b.command):100)).map(x=>item(x.command,x.command,commandDescription(x.command,x.description),commandSearch(x.command)));
  while(true){
-  const selected=await c.ui.dialog({title:'Home',description:'One screen for everything APEX does. Type to search, Enter to open, Esc to go back.',path:['Home'],items:[item('ask','Ask something','Return to the composer','chat request'),item('my-apex','My APEX','Pins and aliases that are yours','pin alias personal'),...sections.map(group=>item(group.id,group.label,group.description,group.search)),item('all','All commands','Browse every command','find action search')]});
+  const selected=await c.ui.dialog({title:'Home',description:'One screen for everything APEX does. Type to search, Enter to open, Esc to go back.',path:['Home'],items:[item('ask','Ask something','Return to the composer','chat request'),item('my-apex','My APEX','Pins and aliases that are yours','pin alias personal'),...sections.map(group=>item(group.id,group.label,group.description,group.search)),...(c.ui.plain?[]:[item('all','All commands','Browse every command','find action search')])]});
   if(selected===null||selected==='ask')return;
   if(selected==='my-apex'){await myApexMenu(c);continue;}
   const group=sections.find(row=>row.id===selected),items=selected==='all'?all:group?.items;

@@ -28,7 +28,14 @@ export function guidedCommands(c){
 
  async function run(name,rest){
 
-  if(['/help','/menu','/home'].includes(name)&&!rest&&!c.ui?.plain){
+  // The Home menu works in plain mode too, so the doors are reachable over
+  // SSH and on a dumb terminal. /help and /menu keep printing their index
+  // there, because a person in plain mode reads rather than browses.
+  if(name==='/home'&&!rest){
+   await homeMenu({...c,dispatch:async line=>{const [command,...args]=line.split(' ');if(line==='/memory find'){const query=await ask('Search project memory');await send(line+' '+query);}else if(!await run(command,args.join(' ')))await send(line);}});return true;
+  }
+
+  if(['/help','/menu'].includes(name)&&!rest&&!c.ui?.plain){
    await homeMenu({...c,dispatch:async line=>{const [command,...args]=line.split(' ');if(line==='/memory find'){const query=await ask('Search project memory');await send(line+' '+query);}else if(!await run(command,args.join(' ')))await send(line);}});return true;
   }
   let providerAction;
