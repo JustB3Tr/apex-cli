@@ -56,7 +56,8 @@
     "release:verify": "node scripts/verify-release.mjs",
     "test:ci": "node --test --test-concurrency=2 tests/*.test.js",
     "bench:guards": "node scripts/bench-mention-guards.mjs",
-    "bench:live": "node scripts/bench-mentions.mjs"
+    "bench:live": "node scripts/bench-mentions.mjs",
+    "bench:cost": "node scripts/bench-mention-cost.mjs"
   },
   "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
