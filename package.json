@@ -54,7 +54,9 @@
     "build:plugin": "node scripts/build-vault-plugin.mjs",
     "verify:terminal": "node scripts/verify-setup-terminal.mjs",
     "release:verify": "node scripts/verify-release.mjs",
-    "test:ci": "node --test --test-concurrency=2 tests/*.test.js"
+    "test:ci": "node --test --test-concurrency=2 tests/*.test.js",
+    "bench:guards": "node scripts/bench-mention-guards.mjs",
+    "bench:live": "node scripts/bench-mentions.mjs"
   },
   "license": "SEE LICENSE IN LICENSE",
   "dependencies": {

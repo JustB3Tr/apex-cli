@@ -18,4 +18,5 @@ jobs:
       - run: npx --no-install playwright install chromium
       - run: npm run test:ci
       - run: node server/runtime/selftest.mjs
+      - run: node scripts/bench-mention-guards.mjs
       - run: npm pack --dry-run --ignore-scripts

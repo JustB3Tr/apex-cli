@@ -193,3 +193,11 @@ test('binary files are skipped even when they contain no NUL byte',async()=>scra
  assert.deepEqual(result.skipped.map(file=>file.path),['png.dat']);
  assert.match(result.skipped[0].reason,/not a text file/);
 }));
+test('a refused file says why it was refused',async()=>scratch(async root=>{
+ await writeFile(path.join(root,'credentials.json'),'{"token":"x"}');
+ await writeFile(path.join(root,'.env'),'SECRET=1');
+ const result=await mentionContext('@credentials.json @.env @missing.js',root);
+ assert.deepEqual(result.skipped.map(file=>file.path),['credentials.json','.env','missing.js']);
+ assert.equal(result.skipped[0].reason,'sensitive path','a policy refusal is not a missing file');
+ assert.equal(result.skipped[2].reason,'file not found');
+}));

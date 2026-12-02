@@ -81,6 +81,17 @@ function block(included){
 }
 
 
+// A refusal should say what it is, not lump every failure under "not
+// available": a sensitive path is a policy decision, not a missing file.
+function skipReason(error){
+ const message=String(error?.message||'');
+ if(error?.code==='APEX_VAULT_BOUNDARY')return 'vault boundary';
+ if(/sensitive files/i.test(message))return 'sensitive path';
+ if(error?.code==='ENOENT')return 'file not found';
+ if(error?.code==='EACCES'||error?.code==='EPERM')return 'permission denied';
+ return 'not available';
+}
+
 // Build the text the model actually receives, so the budget can be measured
 // against it instead of estimated from its parts.
 function assemble(source,included){
@@ -127,7 +138,7 @@ export async function mentionContext(text,root,{read=fileRead,limits=MENTION_LIM
    }
    if(accepted)included.push(accepted);
    else skipped.push({path:name,reason:'no room left in the '+Math.round(totalBytes/1024)+' KB budget'});
-  }catch(error){skipped.push({path:name,reason:error?.code==='APEX_VAULT_BOUNDARY'?'vault boundary':'not available'});}
+  }catch(error){skipped.push({path:name,reason:skipReason(error)});}
  }
  return done();
 }
