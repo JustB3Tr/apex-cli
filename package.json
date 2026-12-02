@@ -1,6 +1,6 @@
 {
   "name": "apex-agent-cli",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "APEX CLI: collaborative coding agents, saved context and an Obsidian-compatible local vault",
   "type": "module",
   "bin": {

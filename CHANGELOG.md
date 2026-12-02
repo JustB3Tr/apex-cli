@@ -1,3 +1,7 @@
+# 0.25.0
+
+- **`@` points at a file while you type.** Claude Code, Gemini CLI and Codex CLI all let you name a file mid-sentence; APEX did not. Type `@` in the composer to browse the project, keep typing to narrow by filename or by path, and press Tab to complete only that token - the words around it are left alone, including when you move the caret back to fix one. The file is read when the message is sent, never while typing, within a bounded budget (8 files, 24 KB, 12 KB each), and through the same reader as the agent's own file tools, so sensitive paths and vault boundaries still hold. A mention that cannot be read is named in the transcript instead of disappearing, and dependencies, build output and the audit trail stay out of the list so it shows the code rather than the checkout.
+- **`/undo` shows your checkpoints instead of asking you to remember an ID.** `/rewind CHECKPOINT_ID` is unchanged; `/undo` with no argument lists the twelve most recent saved checkpoints with their commit and saved time, and restores the one you pick under the same clean-working-tree guard. `/undo CHECKPOINT_ID` behaves exactly like `/rewind`.
 # 0.24.0
 
 - **A cancelled menu no longer leaves a phantom command in the transcript.** Typing `/model` and pressing Esc used to leave `> /model` in the scrollback as if the command had run. The line is now taken back out when a menu ends without a choice; a menu that answered keeps its line.

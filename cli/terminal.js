@@ -2,6 +2,7 @@ import {systemClipboard} from './clipboard.js';
 import {menuHelp} from './menu-help.js';
 import {MenuCommand} from './menu-command.js';
 import {commandSearch,commandDescription} from './command-discovery.js';
+import {activeMention,rankMentions,completeMention} from './file-mentions.js';
 import {emitKeypressEvents} from 'node:readline';
 import {EventEmitter} from 'node:events';
 import {stripVTControlCharacters} from 'node:util';
@@ -113,7 +114,8 @@ export class TerminalUI extends EventEmitter{
   if(this.active?.history&&this.chatTabs&&this.inputScreenRow&&this.inputScreenRow+2===y){this.emit('tabs');return;}
   if(this.active?.history&&this.expandedLayout&&this.inputScreenRow){const hit=this.dashboardHits?.find(h=>this.inputScreenRow+h.offset===y);if(hit){if(String(hit.id).startsWith('cmd:'))this.emit('command',String(hit.id).slice(4));else this.emit('mcp',hit.id);}}
  }
- suggestions(){const a=this.active;if(!a?.history||a.secret||a.dismissed||!/^\/[^\s]*$/.test(a.text))return [];const query=a.text.slice(1).toLowerCase(),commands=this.commands||[],prefix=commands.filter(c=>c.command.startsWith('/'+query));return (prefix.length?prefix:commands.filter(c=>((c.description||'')+' '+commandSearch(c.command)).toLowerCase().includes(query))).slice(0,6);}
+ mentionState(){const a=this.active;if(!a?.history||a.secret)return null;const chars=graphemes(a.text),offset=chars.slice(0,a.cursor).join('').length,active=activeMention(a.text,offset);return active?{...active,offset}:null;}
+ suggestions(){const a=this.active;if(!a?.history||a.secret||a.dismissed)return [];const mention=this.mentionFiles?.length&&!/^[!/]/.test(a.text)?this.mentionState():null;if(mention)return rankMentions(this.mentionFiles,mention.query,{limit:6});if(!/^\/[^\s]*$/.test(a.text))return [];const query=a.text.slice(1).toLowerCase(),commands=this.commands||[],prefix=commands.filter(c=>c.command.startsWith('/'+query));return (prefix.length?prefix:commands.filter(c=>((c.description||'')+' '+commandSearch(c.command)).toLowerCase().includes(query))).slice(0,6);}
  clear(){if(!this.drawn)return;this.output.write('\r'+(this.cursorRow?`\x1b[${this.cursorRow}A`:'')+'\x1b[J');this.drawn=false;this.cursorRow=0;}
  render(){
   if(this.active?.dialog?.graph){this.renderVaultGraph();return;}
@@ -216,7 +218,7 @@ export class TerminalUI extends EventEmitter{
   if(a.history&&key.ctrl&&key.name==='p'){this.emit('palette');return;}
   const suggestions=this.suggestions();
   if(suggestions.length&&['up','down'].includes(key.name)){a.selection=((a.selection||0)+(key.name==='up'?-1:1)+suggestions.length)%suggestions.length;this.render();return;}
-  if(suggestions.length&&(key.name==='tab'&&!key.shift||['return','enter'].includes(key.name)&&!suggestions.some(c=>c.command===a.text))){a.text=suggestions[a.selection||0].command;a.cursor=graphemes(a.text).length;a.dismissed=true;this.render();return;}
+  if(suggestions.length&&(key.name==='tab'&&!key.shift||['return','enter'].includes(key.name)&&!suggestions.some(c=>c.command===a.text))){const chosen=suggestions[Math.min(a.selection||0,suggestions.length-1)],mention=chosen?.mention?this.mentionState():null;if(mention){const done=completeMention(a.text,mention.offset,chosen.command);a.text=done.text;a.cursor=graphemes(done.text.slice(0,done.cursor)).length;}else{a.text=chosen?.command??a.text;a.cursor=graphemes(a.text).length;}a.dismissed=true;this.render();return;}
   if(a.history&&key.name==='escape'){if(suggestions.length){a.dismissed=true;}else if(a.text.startsWith('!')){a.text='';a.cursor=0;}else if(!a.text)this.emit('cancel');this.render();return;}
   if(a.secret&&key.name==='escape'){this.cancelQuestion();return;}
   if(key.name==='tab'&&key.shift){this.emit('mode');return;}

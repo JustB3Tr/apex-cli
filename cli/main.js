@@ -29,6 +29,7 @@ import {accountCommands,ACCOUNT_HELP} from './account-commands.js';
 import {remoteCommands,REMOTE_HELP} from './remote-commands.js';
 import {confirmSecretMessage,inspectMessage,SECRET_ACTIONS} from './secret-guard.js';
 import {preferences,resolveAlias} from './my-apex.js';
+import {mentionIndex,mentionContext} from './mention-context.js';
 import {runCommandEchoing} from './command-echo.js';
 
 import {extensionCommands,EXTENSION_HELP} from './extension-commands.js';
@@ -119,6 +120,7 @@ Commands:
  /guide [setup|room|model|plugins|mcp|doctor|vault|team|repo|jobs|attention]   Short walkthroughs
  /commands [ID|send ID]  Inspect saved local shell receipts; explicitly send one
  !command               Run a local command, save output, then offer model help
+ @path                  Attach a file to your message; Tab completes the path, Esc dismisses
  /collaborate           One two-person project workflow
 
  /plan /build           Switch mode (also Shift+Tab)
@@ -403,6 +405,20 @@ export async function run(args=process.argv.slice(2)){
   }finally{lastPrinted.delete(currentSession.id);personalTurns.delete(currentSession.id);busy=personalTurns.size>0||Boolean(groupControl?.activeCount);if(!busy)rl?.stopWorking();await refreshDashboard();}
 
  };
+
+  // @ file mentions: the composer keeps the typed text, and the send path
+  // attaches the files it names. Nothing is attached until a message is sent,
+  // and a mention that cannot be read is named rather than silently dropped.
+  const withMentions=async text=>{
+   if(!text.includes('@'))return text;
+   let attached;try{attached=await mentionContext(text,project.path);}catch{return text;}
+   if(attached.included.length){
+    const kb=Math.max(1,Math.round(attached.bytes/1024));
+    print('Referenced '+attached.included.length+' file'+(attached.included.length===1?'':'s')+' · '+kb+' KB'+(attached.included.some(file=>file.truncated)?' (truncated)':''));
+   }
+   if(attached.skipped.length)print('Not attached: '+attached.skipped.map(file=>'@'+file.path+' ('+file.reason+')').join(', '));
+   return attached.message;
+  };
 
  const interrupt=()=>{if(nativeBusy)return;for(const id of pendingApprovals)runtime.approve({id,approved:false}).catch(()=>{});if(busy){shellAbort?.abort();rl?.cancelQuestion();runtime.cancel({sessionId:session.id});if(groupControl?.tab==='group')groupControl.cancel().catch(e=>print(e.message));print('\nCancelling…');}else{closing=true;rl?.close();}};
 
@@ -769,6 +785,8 @@ export async function run(args=process.argv.slice(2)){
 
    rl.footer={cache:latestCache(messages,model),cacheVisible:(await store.readSettings()).cacheTimer!==false,cwd:project.path,model:model||'select /model'};
 
+   try{rl.mentionFiles=(await mentionIndex(project.path)).files;}catch{rl.mentionFiles=[];}
+
    if(rl){rl.chatTabs=groupControl.label();rl.setChatChannel(groupControl.channel());}
    await refreshDashboard();
    let line;try{line=(await rl.question('',{history:true,prefill})).trim();}catch{break;}
@@ -783,7 +801,8 @@ export async function run(args=process.argv.slice(2)){
       const verdict=await guardMessage(line);
       if(verdict===SECRET_ACTIONS.EDIT){prefill=line;continue;}
       if(verdict===SECRET_ACTIONS.CANCEL){print('Message not sent.');continue;}
-      if(!await groupControl.submit(line)){const task=chat(line).catch(error=>sendFailed(line,error));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
+      const message=await withMentions(line);
+      if(!await groupControl.submit(message)){const task=chat(message).catch(error=>sendFailed(line,error));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
      }
     }
     else if(line.startsWith('!')){
@@ -794,7 +813,8 @@ export async function run(args=process.argv.slice(2)){
      const verdict=await guardMessage(line);
      if(verdict===SECRET_ACTIONS.EDIT){prefill=line;continue;}
      if(verdict===SECRET_ACTIONS.CANCEL){print('Message not sent.');continue;}
-     if(!await groupControl.submit(line)){const task=chat(line).catch(error=>sendFailed(line,error));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
+     const message=await withMentions(line);
+     if(!await groupControl.submit(message)){const task=chat(message).catch(error=>sendFailed(line,error));personalTasks.add(task);task.finally(()=>personalTasks.delete(task));}
     }
    }catch(error){await sendFailed(line,error);}
 

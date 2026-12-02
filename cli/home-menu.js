@@ -13,7 +13,7 @@ const groups=[
 
 const tourCards=[
  ['You are at the composer','Type a question and press Enter. The answer streams in above; the prompt stays here. Type ? when you are lost.'],
- ['Slash is the power shelf','Type / to see every command, or /home for the menu. A command typed into any menu runs it directly.'],
+ ['Slash is the power shelf','Type / to see every command, or /home for the menu. A command typed into any menu runs it directly. Type @ to point at a file; Tab completes the path.'],
  ['Menus all move the same way','Up and down to choose, Enter to pick, Esc to go back one level, F1 to hear what the screen does.'],
  ['Home has five doors','Ask, Set up, Work with someone, Notes and Check. Every command is still under All commands.'],
  ['Nothing you pick is permanent','Change any setting with /setup or /model; /doctor explains the current state.'],

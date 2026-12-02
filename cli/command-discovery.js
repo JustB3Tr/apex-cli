@@ -41,6 +41,7 @@ const keywords={
  '/repo':'git repository commit status branch sync save',
  '/checkpoint':'checkpoint git bookmark save point restore',
  '/rewind':'rewind restore checkpoint undo git',
+ '/undo':'undo rewind restore checkpoint revert rollback git back',
  '/integrate':'integrate merge agent branch git',
  '/project':'project switch folder open change',
  '/project-copy':'copy project duplicate clone folder',

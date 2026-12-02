@@ -29,6 +29,7 @@ Persistent work and collaboration:
  /checkpoint [LABEL]            Bookmark clean committed Git state
 
  /rewind CHECKPOINT_ID          Switch to a new restoration branch
+ /undo [CHECKPOINT_ID]          Same as /rewind; with no ID, pick from saved checkpoints
 
  /integrate AGENT_BRANCH        Explicitly merge a reviewed agent branch
 
@@ -111,7 +112,16 @@ export function featureCommands(c){const ledger=jobs(c.store),rooms=c.rooms||roo
 
   if(name==='/checkpoint'){writeGuard();output(await git.checkpoint(c.store,p.id,rest));return true;}
 
-  if(name==='/rewind'){writeGuard();output(await git.restoreCheckpoint(c.store,p.id,rest));return true;}
+  if(name==='/rewind'||name==='/undo'){
+   writeGuard();
+   if(rest){output(await git.restoreCheckpoint(c.store,p.id,rest));return true;}
+   const rows=(await c.store.records('events',{projectId:p.id,type:'checkpoint'})).filter(entry=>entry.data?.id);
+   if(!rows.length){output('No checkpoints saved yet. Commit, then /checkpoint LABEL saves one.');return true;}
+   if(!c.ui)throw Error('Use /rewind CHECKPOINT_ID, or /undo in a normal interactive terminal to pick one');
+   const pick=await c.ui.dialog({title:'Undo to a checkpoint',description:'Restoring switches to a new branch at the saved commit. Your working tree must be clean, so local edits are never touched.',items:rows.slice(-12).reverse().map(entry=>({value:entry.data.id,label:String(entry.data.label||'Checkpoint'),description:String(entry.data.commit||'').slice(0,7)+' · '+(entry.at?new Date(entry.at).toLocaleString():'saved earlier')}))});
+   if(!pick)return true;
+   output(await git.restoreCheckpoint(c.store,p.id,pick));return true;
+  }
 
   if(name==='/integrate'){writeGuard();const agent=(await c.store.listAgents(p.id)).find(a=>a.branch===rest);if(!agent||agent.status!=='review_pending')throw Error('Choose a reviewed agent branch from /agents');const result=await git.integrateBranch(p.path,rest);if(result.integrated)await git.reconcileTeamIntegration(c.store,p.id);output(result);return true;}
 

@@ -6,7 +6,7 @@
 
 A terminal-native coding workspace built around **collaboration**, **saved context** and an **Obsidian-compatible vault**. Bring your own API provider or local model, work in personal and shared chats, and keep decisions connected to the code and evidence behind them.
 
-**Early release 0.24.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
+**Early release 0.25.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
 
 [Get started](#get-started) · [Why APEX](#why-apex) · [Collaboration](#collaborate-with-people-and-their-agents) · [Commands](#command-reference) · [Development](#development-and-verification)
 
@@ -61,6 +61,8 @@ apex --version
 ```
 
 Source installation also needs Git. No central API account or APEX signup is required for the basic local workflow. Registry publishing and future maintainer releases are described in [PUBLISHING.md](PUBLISHING.md).
+
+While you type a message, `@` points at a file in the project: type `@` to browse, keep typing to narrow the list, and press Tab to complete the path. The file is read when you send, so the prompt stays short, and the transcript keeps the sentence you wrote. A path that cannot be read is named rather than silently dropped. `/undo` lists your saved checkpoints and returns to the one you pick, which is the same operation as `/rewind CHECKPOINT_ID`.
 
 ### 2. Open a project
 
