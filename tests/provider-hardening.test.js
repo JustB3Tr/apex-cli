@@ -16,7 +16,13 @@ async function fixture(fetch,settings={},models=[{id:'company:fixture',inputPric
 }
 const chat=(f,message='test')=>f.runtime.chat({projectId:f.project.id,sessionId:f.session.id,message,model:'company:fixture'});
 
-test('provider 5xx settles billing as unknown, sends once, and reports the status',async()=>{
+test('a rejected API key explains how to fix it',async()=>{
+ let sends=0;const f=await fixture(async()=>{sends++;return new Response('{"error":{"message":"invalid api key"}}',{status:401,headers:{'content-type':'application/json'}});});
+ try{const result=await chat(f);assert.match(result.error,/HTTP 401/);assert.match(result.error,/rejected the API key or access/);assert.match(result.error,/\/login/);assert.equal(sends,1);}
+ finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
+});
+
+test('a provider 5xx settles billing as unknown, sends once, and reports the status',async()=>{
  let sends=0;const f=await fixture(async()=>{sends++;return new Response('{"error":{"message":"upstream boom"}}',{status:500,headers:{'content-type':'application/json'}});});
  try{const result=await chat(f);assert.match(result.error,/HTTP 500/);assert.match(result.error,/upstream boom/);assert.equal(sends,1);assert.ok(result.category&&result.category!=='cancelled');}
  finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
