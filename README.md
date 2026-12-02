@@ -143,6 +143,8 @@ Home -> Set up -> **Configuration checkpoints** saves the settings you are happy
 
 Before a message leaves the machine, APEX looks for likely credentials - provider keys, GitHub tokens, AWS keys, JWTs, private keys and connection strings with passwords. When it finds one it names the kind, never repeats the secret, and offers **Edit before sending**, **Send once anyway** or **Do not send**. Nothing is sent until you choose.
 
+In a wide terminal the composer also carries a setup checklist: it names what is not ready yet - no model, a provider key that is neither saved nor in the environment, a paid provider without a spending limit - and each row tells you the command that fixes it. Click the row and it runs.
+
 ### Terminal and model controls
 
 | Command / key | Purpose |

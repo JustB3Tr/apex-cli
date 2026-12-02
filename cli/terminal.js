@@ -111,7 +111,7 @@ export class TerminalUI extends EventEmitter{
   if(button!==0||release)return;
   if(this.active?.dialog){const hit=x>=this.dialogBounds?.left&&x<=this.dialogBounds?.right?this.dialogHits?.find(h=>h.row===y):null;if(hit)this.finishDialog(hit.item.value);return;}
   if(this.active?.history&&this.chatTabs&&this.inputScreenRow&&this.inputScreenRow+2===y){this.emit('tabs');return;}
-  if(this.active?.history&&this.expandedLayout&&this.inputScreenRow){const hit=this.dashboardHits?.find(h=>this.inputScreenRow+h.offset===y);if(hit)this.emit('mcp',hit.id);}
+  if(this.active?.history&&this.expandedLayout&&this.inputScreenRow){const hit=this.dashboardHits?.find(h=>this.inputScreenRow+h.offset===y);if(hit){if(String(hit.id).startsWith('cmd:'))this.emit('command',String(hit.id).slice(4));else this.emit('mcp',hit.id);}}
  }
  suggestions(){const a=this.active;if(!a?.history||a.secret||a.dismissed||!/^\/[^\s]*$/.test(a.text))return [];const query=a.text.slice(1).toLowerCase(),commands=this.commands||[],prefix=commands.filter(c=>c.command.startsWith('/'+query));return (prefix.length?prefix:commands.filter(c=>((c.description||'')+' '+commandSearch(c.command)).toLowerCase().includes(query))).slice(0,6);}
  clear(){if(!this.drawn)return;this.output.write('\r'+(this.cursorRow?`\x1b[${this.cursorRow}A`:'')+'\x1b[J');this.drawn=false;this.cursorRow=0;}

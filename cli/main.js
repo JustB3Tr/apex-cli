@@ -440,11 +440,12 @@ export async function run(args=process.argv.slice(2)){
   const projection=(await store.records('events',{projectId:project.id,type:'context_projection'})).filter(e=>e.data.sessionId===session.id&&!e.data.agentId).at(-1)?.data;
   const groupDashboard=groupControl?.dashboard();if(groupDashboard){rl.dashboard=groupDashboard;rl.footer.model='shared chat · owner-local model pool';rl.footer.cache=null;rl.footer.cacheVisible=false;if(rl.active?.history)rl.render();return;}
   const savedUsage=messages.filter(m=>m.usage&&!m.usage.inherited).map(m=>m.usage),totalTokens=savedUsage.length&&savedUsage.every(u=>u.inputTokens!=null&&u.outputTokens!=null)?savedUsage.reduce((n,u)=>n+u.inputTokens+u.outputTokens,0):null;rl.footer.model=model?modelLabel(model,dashboardSettings.defaultEffort):'select /model';rl.footer.cache=latestCache(messages,model);rl.footer.cacheVisible=dashboardSettings.cacheTimer!==false;
-  rl.dashboard=dashboardRows({messages,model,settings:dashboardSettings,projection:projection||lastProjection,mcps:(await runtime.listMcp()).filter(m=>!m.projectId||m.projectId===project.id)});
+  rl.dashboard=dashboardRows({messages,model,settings:dashboardSettings,projection:projection||lastProjection,mcps:(await runtime.listMcp()).filter(m=>!m.projectId||m.projectId===project.id),project:await store.getProject(project.id),providerState:await vault.status()});
   if(rl.active?.history)rl.render();
  }
  let menuBusy=false;
  rl?.on('mcp',id=>{if(busy||menuBusy||!rl.active?.history)return;menuBusy=true;rl.withOverlay(()=>mcpMenu(menuContext,id)).catch(e=>print(e.message)).finally(async()=>{menuBusy=false;await refreshDashboard().catch(e=>print(e.message));});});
+ rl?.on('command',line=>{if(busy||menuBusy||!rl.active?.history||!line)return;menuBusy=true;command(line).catch(e=>print(e.message)).finally(async()=>{menuBusy=false;await refreshDashboard().catch(e=>print(e.message));});});
  const shellContext={store,project:()=>project,session:()=>session,model:()=>model,print,chat,
   confirm:async text=>/^y(?:es)?$/i.test((await rl.question(text+' [y/N]')).trim()),
   execute:async command=>{
