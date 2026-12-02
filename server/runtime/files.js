@@ -38,7 +38,13 @@ export async function scopedPath(root, target='.', { write=false,allowPrivate=fa
   // refuse it before realpath can turn that refusal into a bare ENOENT.
   if (streamed && !allowPrivate && (modelPrivate(path.relative(base,streamBase))||modelPrivate(streamBase))) throw Error('Sensitive files are not available to model tools');
   const inside=p=>p===base||p.startsWith(base+path.sep);
-  if (!inside(resolved)) throw Error('Path escapes the project root. Use project-relative paths; inspect list_files with path "." before choosing a file.');
+  // A caller may hold an absolute path in a form the filesystem does not spell
+  // back identically (a short name, a differently cased drive). Judge what the
+  // path actually resolves to before calling a path inside the root an escape.
+  if (!inside(resolved)) {
+    let actual=null; try { actual=await realpath(resolved); } catch {}
+    if (actual===null||!inside(actual)) throw Error('Path escapes the project root. Use project-relative paths; inspect list_files with path "." before choosing a file.');
+  }
   let current=resolved,canonical;
   while (true) {
     try { const actual=await realpath(current); if(!inside(actual))throw Error('Symlink escapes the project root');canonical=path.join(actual,path.relative(current,resolved));if(!inside(canonical))throw Error('Path escapes the project root. Use project-relative paths; inspect list_files with path "." before choosing a file.');break; }
