@@ -409,12 +409,19 @@ export async function run(args=process.argv.slice(2)){
   // @ file mentions: the composer keeps the typed text, and the send path
   // attaches the files it names. Nothing is attached until a message is sent,
   // and a mention that cannot be read is named rather than silently dropped.
+  // Name the files that were cut short, and how much of them the model saw.
+  const truncationNote=attached=>{
+   const cut=attached.included.filter(file=>file.truncated);
+   if(!cut.length)return '';
+   return ' · truncated: '+cut.map(file=>'@'+file.path+' ('+Math.max(1,Math.round(file.bytes/1024))+' of '+Math.max(1,Math.round(file.fullBytes/1024))+' KB)').join(', ');
+  };
+
   const withMentions=async text=>{
    if(!text.includes('@'))return text;
    let attached;try{attached=await mentionContext(text,project.path);}catch{return text;}
    if(attached.included.length){
     const kb=Math.max(1,Math.round(attached.bytes/1024));
-    print('Referenced '+attached.included.length+' file'+(attached.included.length===1?'':'s')+' · '+kb+' KB'+(attached.included.some(file=>file.truncated)?' (truncated)':''));
+    print('Referenced '+attached.included.length+' file'+(attached.included.length===1?'':'s')+' · '+kb+' KB'+truncationNote(attached));
    }
    if(attached.skipped.length)print('Not attached: '+attached.skipped.map(file=>'@'+file.path+' ('+file.reason+')').join(', '));
    return attached.message;

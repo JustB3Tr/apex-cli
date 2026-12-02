@@ -9,6 +9,16 @@ const TRAILING=/[.,;:!?)\]}]+$/;
 // A mention ends at whitespace or a closing bracket, so completing inside
 // "(see @cli/ma)" keeps the bracket where the writer put it.
 const STOP=/[\s)\]}>,;]/;
+// A path the composer can actually hand back: no whitespace and none of the
+// punctuation that ends a token, or the message would name a different file
+// than the one the menu offered.
+const SAFE_PATH=/^[^\s@]+$/;
+export function mentionable(file){
+ const name=String(file);
+ // Brackets and commas are fine anywhere but the end, where the tokenizer reads
+ // them as sentence punctuation rather than as part of the name.
+ return SAFE_PATH.test(name)&&!TRAILING.test(name);
+}
 
 export function depthOf(file){let depth=0;for(const ch of String(file))if(ch==='/')depth++;return depth;}
 
@@ -33,9 +43,12 @@ export function activeMention(text,cursor){
 export function completeMention(text,cursor,value){
  const source=String(text??''),active=activeMention(source,cursor);
  if(!active)return {text:source,cursor:Number(cursor)||0};
+ // Windows separators are how half the world types a path; the message uses
+ // forward slashes so the same mention resolves everywhere.
+ const path=String(value).replaceAll('\\','/');
  const rest=source.slice(active.end),pad=rest===''?' ':'';
- const next=source.slice(0,active.start)+value+pad+rest;
- return {text:next,cursor:active.start+value.length+pad.length};
+ const next=source.slice(0,active.start)+path+pad+rest;
+ return {text:next,cursor:active.start+path.length+pad.length};
 }
 
 // Rank every file against what has been typed after the @. A basename match
@@ -46,7 +59,8 @@ export function rankMentions(files,query,{limit=6}={}){
  if(!Array.isArray(files)||!files.length)return [];
  const scored=[];
  for(const file of files){
-  const lower=String(file).toLowerCase();
+  if(!mentionable(file))continue;
+  const lower=String(file).replaceAll('\\','/').toLowerCase();
   if(!q){scored.push({file,score:0});continue;}
   const slash=lower.lastIndexOf('/'),base=slash<0?lower:lower.slice(slash+1);
   let score;
@@ -70,7 +84,7 @@ export function rankMentions(files,query,{limit=6}={}){
 export function mentionTokens(text){
  const out=[],seen=new Set();
  for(const match of String(text??'').matchAll(/(^|[\s(])@([^\s@]+)/g)){
-  const name=match[2].replace(TRAILING,'');
+  const name=match[2].replace(TRAILING,'').replaceAll('\\','/');
   if(!name||seen.has(name))continue;
   seen.add(name);out.push(name);
  }

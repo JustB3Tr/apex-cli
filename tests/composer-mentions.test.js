@@ -102,3 +102,29 @@ test('slash commands still complete as whole lines',async()=>{
   assert.equal(await answer,'/model');
  }finally{ui.close();}
 });
+test('a file whose name cannot be mentioned never appears in the menu',async()=>{
+ const {ui,input}=terminal(['my file.js','src/app.js']);
+ try{
+  const answer=ui.question('',{history:true});
+  input.write('look at @my');
+  await wait(60);
+  assert.deepEqual(ui.suggestions(),[],'a space would end the token, so the menu stays empty rather than lying');
+  input.write(' file');
+  await wait(60);
+  input.write('\r');
+  assert.equal(await answer,'look at @my file');
+ }finally{ui.close();}
+});
+
+test('Tab on a safe file still works when an unsafe one is nearby',async()=>{
+ const {ui,input}=terminal(['my file.js','src/app.js']);
+ try{
+  const answer=ui.question('',{history:true});
+  input.write('check @src/ap');
+  await wait(60);
+  input.write('\t');
+  await wait(60);
+  input.write('\r');
+  assert.equal(await answer,'check @src/app.js ');
+ }finally{ui.close();}
+});

@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import {activeMention,rankMentions,completeMention,mentionTokens,directoryOf} from '../cli/file-mentions.js';
+import {activeMention,rankMentions,completeMention,mentionTokens,directoryOf,mentionable} from '../cli/file-mentions.js';
 import {listMentionFiles,mentionIndex,mentionContext,resetMentionIndex,skippedDirectory} from '../cli/mention-context.js';
-
 async function scratch(fn){const root=await mkdtemp(path.join(os.tmpdir(),'apex-mention-'));try{return await fn(root);}finally{await rm(root,{recursive:true,force:true});}}
 
 test('a mention starts at the line or after a separator, never inside an address',()=>{
@@ -102,4 +101,95 @@ test('expansion is bounded and marks what it cut',async()=>scratch(async root=>{
  const capped=await mentionContext('@big.txt @second.txt',root,{limits:{maxFiles:1,totalBytes:1000,perFileBytes:120}});
  assert.equal(capped.included.length,1);
  assert.equal(capped.skipped.at(0).reason,'over the 1-file limit');
+}));
+test('the budget covers the whole message that reaches the model',async()=>scratch(async root=>{
+ const limits={maxFiles:8,totalBytes:24000,perFileBytes:12000};
+ for(let i=0;i<5;i++)await writeFile(path.join(root,'f'+i+'.txt'),'Z'.repeat(12000));
+ const result=await mentionContext('@f0.txt @f1.txt @f2.txt @f3.txt @f4.txt',root,{limits});
+ assert.ok(result.spent<=limits.totalBytes,'the assembled prompt never outgrows its own limit');
+ assert.ok(result.included.length>0);
+ assert.equal(result.spent,Buffer.byteLength(result.message,'utf8'),'the reported size is measured, not estimated');
+}));
+
+test('a long message is charged first, so a file is dropped rather than truncated to nothing',async()=>scratch(async root=>{
+ await writeFile(path.join(root,'a.txt'),'y'.repeat(2000));
+ const result=await mentionContext('q'.repeat(23000)+' @a.txt',root,{limits:{maxFiles:8,totalBytes:24000,perFileBytes:12000}});
+ assert.equal(result.included.length,0,'the person\'s own words are never cut out of the way of an attachment');
+ assert.match(result.skipped.at(0).reason,/no room left/);
+ assert.equal(result.message,'q'.repeat(23000)+' @a.txt');
+}));
+
+test('a truncated file tells the model where the excerpt stops and how to read the rest',async()=>scratch(async root=>{
+ await writeFile(path.join(root,'big.js'),'line();\n'.repeat(4000));
+ const result=await mentionContext('explain @big.js',root);
+ assert.deepEqual(result.truncated,['big.js']);
+ assert.match(result.message,/truncated from/,'the header says the full size');
+ assert.match(result.message,/read it with a ranged read of big\.js/);
+ assert.match(result.message,/lines 1-\d+/,'the model knows where to resume');
+}));
+
+test('a cut never splits a multi-byte character in half',async()=>scratch(async root=>{
+ // A surrogate pair straddling the cut would render as U+FFFD and silently
+ // change what the model reads.
+ await writeFile(path.join(root,'emoji.txt'),'a'.repeat(11999)+String.fromCodePoint(0x1F600).repeat(20));
+ const result=await mentionContext('@emoji.txt',root,{limits:{maxFiles:8,totalBytes:24000,perFileBytes:12000}});
+ assert.ok(!result.included[0].content.includes(String.fromCharCode(0xFFFD)),'no replacement character appears');
+}));
+
+test('the menu never offers a path that would resolve to a different file',()=>{
+ // "my file.js" cannot be mentioned: the space ends the token, so the message
+ // would name "my" instead. Offering it would be a lie.
+ assert.deepEqual(rankMentions(['my file.js','ok.js'],'ok').map(item=>item.path),['ok.js']);
+ assert.deepEqual(rankMentions(['my file.js'],'my file'),[]);
+ assert.equal(mentionable('ok.js'),true);
+ assert.equal(mentionable('fn(1).js'),true,'brackets inside a name are fine');
+ assert.equal(mentionable('poll.js.'),false,'a trailing dot would be read as punctuation');
+ assert.equal(mentionable('a@b.js'),false);
+});
+
+test('a Windows-style path completes and resolves as one mention',async()=>{
+ const back='cli'+String.fromCharCode(92)+'main.js';
+ assert.equal(completeMention('@cli'+String.fromCharCode(92)+'m',6,'@'+back).text,'@cli/main.js ');
+ assert.deepEqual(mentionTokens('open @'+back+' now'),['cli/main.js']);
+ assert.deepEqual(rankMentions([back],'cli/main').map(item=>item.path),[back],'a stored backslash path still matches');
+});
+
+test('a 400-file message stays fast and bounded',async()=>scratch(async root=>{
+ await writeFile(path.join(root,'c0.js'),'x');
+ const message=Array.from({length:400},(_,i)=>'@c'+i+'.js').join(' ');
+ const started=Date.now(),result=await mentionContext(message,root);
+ assert.ok(Date.now()-started<3000);
+ assert.equal(result.included.length,1);
+ assert.equal(result.skipped.length,399);
+}));
+
+test('object prototype names are treated as ordinary missing files',async()=>scratch(async root=>{
+ const result=await mentionContext('@__proto__ @constructor @toString',root);
+ assert.equal(result.included.length,0);
+ assert.equal(result.skipped.length,3);
+}));
+test('the header reports the real file size, not a double-divided one',async()=>scratch(async root=>{
+ await writeFile(path.join(root,'big.txt'),'z'.repeat(33*1024));
+ const result=await mentionContext('@big.txt',root,{limits:{maxFiles:8,totalBytes:24000,perFileBytes:12000}});
+ const header=result.message.split('\n').find(line=>line.startsWith('---'));
+ assert.equal(header,'--- big.txt (12 KB · truncated from 33 KB) ---');
+}));
+test('the index cache stays bounded when projects are visited',async()=>scratch(async root=>{
+ const {indexSize}=await import('../cli/mention-context.js');
+ resetMentionIndex();
+ for(let i=0;i<8;i++){const dir=path.join(root,'p'+i);await mkdir(dir);await writeFile(path.join(dir,'a.js'),'x');await mentionIndex(dir);}
+ assert.ok(indexSize()<=4,'a long session must not pin every checkout it has visited');
+ resetMentionIndex();
+}));
+test('binary files are skipped even when they contain no NUL byte',async()=>scratch(async root=>{
+ // A PNG header has no NUL for its first bytes; attaching it would hand the
+ // model mojibake and charge the budget for it.
+ await writeFile(path.join(root,'png.dat'),Buffer.from([0x89,0x50,0x4e,0x47,1,2,3,0xff,0xfe]));
+ await writeFile(path.join(root,'ok.js'),'const x=1;');
+ await writeFile(path.join(root,'tabs.txt'),'a\tb\nc\td','utf8');
+ await writeFile(path.join(root,'crlf.txt'),'line1\r\nline2\r\n');
+ const result=await mentionContext('@png.dat @ok.js @tabs.txt @crlf.txt',root);
+ assert.deepEqual(result.included.map(file=>file.path),['ok.js','tabs.txt','crlf.txt'],'real text survives, including tabs and CRLF');
+ assert.deepEqual(result.skipped.map(file=>file.path),['png.dat']);
+ assert.match(result.skipped[0].reason,/not a text file/);
 }));

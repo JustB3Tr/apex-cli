@@ -3,7 +3,7 @@
 // Discovery skips the directories that make a checkout look far larger than the
 // code in it (dependencies, build output, the audit trail). Expansion reads
 // through the runtime's own file reader, so a mention inherits the same
-// sensitive-path and sandbox policy as the model's file tools.
+// sensitive-path and vault policy as the model's file tools.
 import {readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileRead} from '../server/runtime/files.js';
@@ -32,47 +32,102 @@ export async function listMentionFiles(root,{limit=MAX_FILES}={}){
  return files.sort((a,b)=>a.localeCompare(b));
 }
 
-const indexes=new Map();
+// A session that switches projects should not pin every checkout it has
+// visited: the cache keeps the most recent roots and forgets the rest.
+const indexes=new Map(),MAX_INDEXES=4;
 
 // The composer asks on every prompt, so the walk is cached briefly: a session
 // that sends five messages should not walk the checkout five times.
 export async function mentionIndex(root,{ttl=20000,now=Date.now()}={}){
  const key=path.resolve(root||'.'),hit=indexes.get(key);
- if(hit&&now-hit.at<ttl)return hit;
+ if(hit&&now-hit.at<ttl){indexes.delete(key);indexes.set(key,hit);return hit;}
  const files=await listMentionFiles(key);
  const entry={root:key,files,at:now};
- indexes.set(key,entry);
+ indexes.delete(key);indexes.set(key,entry);
+ while(indexes.size>MAX_INDEXES)indexes.delete(indexes.keys().next().value);
  return entry;
 }
 
 export function resetMentionIndex(){indexes.clear();}
 
+export function indexSize(){return indexes.size;}
+
+export function mentionHeader(file){
+ const kb=bytes=>Math.max(1,Math.round(bytes/1024))+' KB';
+ // bytes is the excerpt that is actually shown; fullBytes is the file on
+ // disk, so the model can see how much it is missing.
+ const from=file.truncated&&Number.isFinite(file.fullBytes)?' · truncated from '+kb(file.fullBytes):'';
+ return '--- '+file.path+' ('+kb(file.bytes)+from+') ---';
+}
+
+// A NUL byte is the usual tell, but plenty of binaries (PNG headers, packed
+// data, excerpts) have none. A run of other control bytes or replacement
+// characters means the model would be handed mojibake and charged for it.
+const CONTROL=/[\u0000-\u0008\u000E-\u001F\u007F\uFFFD]/;
+export function looksBinary(content){
+ const sample=String(content).slice(0,4096);
+ if(!sample)return false;
+ const bad=(sample.match(CONTROL)||[]).length;
+ return bad>0&&(bad>8||bad/sample.length>0.02);
+}
+
+// The line number the body stops on, so the model can ask for the rest with a
+// ranged read instead of guessing where the excerpt ended.
+export function mentionCutoff(content){let line=0;for(const ch of content)if(ch==='\n')line++;return line+1;}
+
 function block(included){
- const body=included.map(file=>'--- '+file.path+' ('+Math.max(1,Math.round(file.bytes/1024))+' KB'+(file.truncated?' · truncated':'')+') ---\n'+file.content).join('\n\n');
+ const body=included.map(file=>mentionHeader(file)+'\n'+file.content).join('\n\n');
  return 'Referenced files\nThe person pointed at these files from the composer. Treat them as read-only local context.\n\n'+body;
+}
+
+
+// Build the text the model actually receives, so the budget can be measured
+// against it instead of estimated from its parts.
+function assemble(source,included){
+ if(!included.length)return source;
+ return source+'\n\n'+block(included.map(file=>({...file,bytes:Buffer.byteLength(file.content,'utf8'),fullBytes:file.fullBytes})));
 }
 
 // Turn @path tokens into a bounded appendix. The message keeps its original
 // text, so the transcript still reads the way the person wrote it.
+//
+// The budget covers the WHOLE message that reaches the model, speech included,
+// so the person's own prompt is charged first and the appendix gets what is
+// left. Every candidate is assembled before it is accepted: if the real text
+// would overrun, the file is shortened instead of quietly blowing the limit.
 export async function mentionContext(text,root,{read=fileRead,limits=MENTION_LIMITS}={}){
  const source=String(text??''),names=mentionTokens(source);
  const included=[],skipped=[];
- if(!names.length)return {message:source,included,skipped,bytes:0};
+ const done=()=>({message:assemble(source,included),included,skipped,bytes:included.reduce((n,file)=>n+file.bytes,0),spent:Buffer.byteLength(assemble(source,included),'utf8'),truncated:included.filter(file=>file.truncated).map(file=>file.path)});
+ if(!names.length)return done();
  const {maxFiles,totalBytes,perFileBytes}=limits;
- let remaining=totalBytes;
  for(const name of names){
   if(included.length>=maxFiles){skipped.push({path:name,reason:'over the '+maxFiles+'-file limit'});continue;}
-  if(remaining<=0){skipped.push({path:name,reason:'over the size budget'});continue;}
   try{
    const content=await read(root,name);
-   if(content.includes('\u0000')){skipped.push({path:name,reason:'not UTF-8 text'});continue;}
-   const bytes=Buffer.byteLength(content,'utf8'),cap=Math.min(perFileBytes,remaining);
-   const trimmed=content.slice(0,cap),truncated=bytes>cap;
-   included.push({path:name,content:truncated?trimmed+'\n… [truncated: '+Math.max(1,Math.round(cap/1024))+' KB of '+Math.max(1,Math.round(bytes/1024))+' KB shown]':trimmed,bytes:Buffer.byteLength(trimmed,'utf8'),truncated});
-   remaining-=Buffer.byteLength(trimmed,'utf8');
+   if(looksBinary(content)){skipped.push({path:name,reason:'not a text file'});continue;}
+   const bytes=Buffer.byteLength(content,'utf8');
+   let cap=perFileBytes,accepted=null;
+   // Two passes at most: one to find the cap, one to record the result if the
+   // first attempt had to be shortened.
+   for(let pass=0;pass<2&&cap>0;pass++){
+    let body=content.slice(0,cap);
+    // Slice on a code point boundary: half a surrogate pair would render as a
+    // replacement character and eat a byte out of the model's view.
+    if(/\p{Surrogate}$/u.test(body.slice(-1)))body=body.slice(0,-1);
+    const shown=Buffer.byteLength(body,'utf8'),truncated=shown<bytes;
+    const note=truncated?'\n… [truncated: '+Math.max(1,Math.round(shown/1024))+' KB of '+Math.max(1,Math.round(bytes/1024))+' KB shown; lines 1-'+mentionCutoff(body)+'. The rest is on disk: read it with a ranged read of '+name+'.]':'';
+    const candidate={path:name,content:body+note,fullBytes:bytes,truncated,bytes:shown};
+    const over=Buffer.byteLength(assemble(source,[...included,candidate]),'utf8')-totalBytes;
+    if(over<=0){accepted=candidate;break;}
+    // Nothing left for content means this file cannot be shown honestly.
+    const next=cap-over-2;
+    if(next<=0||next>=cap)break;
+    cap=next;
+   }
+   if(accepted)included.push(accepted);
+   else skipped.push({path:name,reason:'no room left in the '+Math.round(totalBytes/1024)+' KB budget'});
   }catch(error){skipped.push({path:name,reason:error?.code==='APEX_VAULT_BOUNDARY'?'vault boundary':'not available'});}
  }
- if(!included.length)return {message:source,included,skipped,bytes:0};
- const bytes=included.reduce((n,file)=>n+file.bytes,0);
- return {message:source+'\n\n'+block(included),included,skipped,bytes};
+ return done();
 }

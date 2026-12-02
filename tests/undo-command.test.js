@@ -23,3 +23,18 @@ test('the help screen lists both spellings',async()=>{
  assert.match(out,/\/rewind/);
  assert.match(out,/\/undo/);
 });
+test('cancelling the picker restores nothing',async()=>{
+ const {featureCommands}=await import('../cli/features.js');
+ const os=await import('node:os');
+ const rows=[];
+ for(let i=0;i<15;i++)rows.push({data:{id:'cp'+i,label:'L'+i,commit:'abcdef'+i},at:Date.now()-i*1000});
+ let shown=null;
+ const store={home:os.tmpdir(),records:async()=>rows,getProject:async()=>({id:'p1',path:'.'})};
+ const ui={dialog:async(options)=>{shown=options;return null;}};
+ const c={project:()=>({id:'p1',path:'.'}),session:()=>({id:'s1'}),mode:()=>'build',print:()=>{},store,ui};
+ const handled=await featureCommands(c).command('/undo','');
+ assert.equal(handled,true);
+ assert.equal(shown.items.length,12,'only the twelve newest are offered');
+ assert.equal(shown.items[0].label,'L14','newest first');
+ assert.match(shown.items[0].description,/abcdef/,'each row names its commit');
+});
