@@ -173,7 +173,7 @@ export async function listVaultNotes(store,projectId,{query='',graph=false}={}){
  if(typeof query!=='string'||query.length>1000)throw Error('Search is limited to 1000 characters');
  const current=await projectRoot(store,projectId),snapshot=await scan(current.root,graph?{maxEntries:3000,maxFiles:500,maxBytes:8000000}:{});
  const terms=query.toLowerCase().match(/[\p{L}\p{N}_]+/gu)||[];
- const notes=snapshot.notes.map(note=>({...note,score:terms.reduce((score,term)=>score+(note.file+'\n'+note.content).toLowerCase().includes(term),0)}))
+ const notes=snapshot.notes.map(note=>{const body=String(note.content||'').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,'');return {...note,excerpt:scrub(body).replace(/\s+/g,' ').trim().slice(0,140),score:terms.reduce((score,term)=>score+(note.file+'\n'+note.content).toLowerCase().includes(term),0)};})
   .filter(note=>!terms.length||note.score>0).sort((a,b)=>b.score-a.score||a.file.localeCompare(b.file));
  return {root:current.root,projectId,notes,excluded:snapshot.excluded,truncated:snapshot.truncated,limits:graph?{maxNotes:500,maxBytes:8000000,maxLinks:2000}:VAULT_TRANSFER_LIMITS};
 }
