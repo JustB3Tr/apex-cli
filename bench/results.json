@@ -1,0 +1,195 @@
+{
+ "model": "gpt-oss:20b",
+ "harnesses": [
+  "apex",
+  "react",
+  "oneshot"
+ ],
+ "tasks": [
+  "word-reverse",
+  "fix-failing-test",
+  "fizzbuzz-cli",
+  "config-parser",
+  "rename-refactor"
+ ],
+ "at": "2026-12-02T05:02:48.576Z",
+ "results": [
+  {
+   "task": "word-reverse",
+   "harness": "apex",
+   "pass": true,
+   "detail": "reverseWords(\"alpha beta gamma\") => \"gamma beta alpha\"",
+   "ms": 76526,
+   "calls": null,
+   "tokens": {
+    "in": 23760,
+    "out": 1194
+   }
+  },
+  {
+   "task": "word-reverse",
+   "harness": "react",
+   "pass": true,
+   "detail": "reverseWords(\"alpha beta gamma\") => \"gamma beta alpha\"",
+   "ms": 109848,
+   "calls": 12,
+   "tokens": {
+    "in": 7892,
+    "out": 1910
+   }
+  },
+  {
+   "task": "word-reverse",
+   "harness": "oneshot",
+   "pass": true,
+   "detail": "reverseWords(\"alpha beta gamma\") => \"gamma beta alpha\"",
+   "ms": 39634,
+   "calls": 1,
+   "tokens": {
+    "in": 171,
+    "out": 694
+   }
+  },
+  {
+   "task": "fix-failing-test",
+   "harness": "apex",
+   "pass": false,
+   "detail": "test.mjs failed: node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: 6 == 10\r\n    at file:///C:/Users",
+   "ms": 189489,
+   "calls": null,
+   "tokens": null
+  },
+  {
+   "task": "fix-failing-test",
+   "harness": "react",
+   "pass": true,
+   "detail": "test.mjs printed \"PASS\"",
+   "ms": 80382,
+   "calls": 12,
+   "tokens": {
+    "in": 7083,
+    "out": 1406
+   }
+  },
+  {
+   "task": "fix-failing-test",
+   "harness": "oneshot",
+   "pass": true,
+   "detail": "test.mjs printed \"PASS\"",
+   "ms": 15128,
+   "calls": 1,
+   "tokens": {
+    "in": 250,
+    "out": 264
+   }
+  },
+  {
+   "task": "fizzbuzz-cli",
+   "harness": "apex",
+   "pass": true,
+   "detail": "15 lines correct",
+   "ms": 41479,
+   "calls": null,
+   "tokens": {
+    "in": 9284,
+    "out": 624
+   }
+  },
+  {
+   "task": "fizzbuzz-cli",
+   "harness": "react",
+   "pass": true,
+   "detail": "15 lines correct",
+   "ms": 103638,
+   "calls": 9,
+   "tokens": {
+    "in": 4623,
+    "out": 1790
+   }
+  },
+  {
+   "task": "fizzbuzz-cli",
+   "harness": "oneshot",
+   "pass": true,
+   "detail": "15 lines correct",
+   "ms": 17080,
+   "calls": 1,
+   "tokens": {
+    "in": 178,
+    "out": 307
+   }
+  },
+  {
+   "task": "config-parser",
+   "harness": "apex",
+   "pass": true,
+   "detail": "parseConfig => {\"name\":\"apex\",\"port\":\"8080\"}",
+   "ms": 65704,
+   "calls": null,
+   "tokens": {
+    "in": 15749,
+    "out": 1055
+   }
+  },
+  {
+   "task": "config-parser",
+   "harness": "react",
+   "pass": false,
+   "detail": "import failed: module is not defined in ES module scope\nThis file is being treated as an ES module because it has a '.js' file extensio",
+   "ms": 132839,
+   "calls": 11,
+   "tokens": {
+    "in": 9851,
+    "out": 2300
+   }
+  },
+  {
+   "task": "config-parser",
+   "harness": "oneshot",
+   "pass": true,
+   "detail": "parseConfig => {\"name\":\"apex\",\"port\":\"8080\"}",
+   "ms": 31024,
+   "calls": 1,
+   "tokens": {
+    "in": 175,
+    "out": 544
+   }
+  },
+  {
+   "task": "rename-refactor",
+   "harness": "apex",
+   "pass": false,
+   "detail": "getUser still present in source",
+   "ms": 76952,
+   "calls": null,
+   "tokens": {
+    "in": 22467,
+    "out": 1237
+   }
+  },
+  {
+   "task": "rename-refactor",
+   "harness": "react",
+   "pass": true,
+   "detail": "renamed and test passes",
+   "ms": 61382,
+   "calls": 12,
+   "tokens": {
+    "in": 6444,
+    "out": 1044
+   }
+  },
+  {
+   "task": "rename-refactor",
+   "harness": "oneshot",
+   "pass": false,
+   "detail": "getUser still present in source",
+   "ms": 14849,
+   "calls": 1,
+   "tokens": {
+    "in": 241,
+    "out": 250
+   }
+  }
+ ]
+}
