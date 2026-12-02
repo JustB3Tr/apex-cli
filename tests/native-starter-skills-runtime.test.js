@@ -65,7 +65,7 @@ test('selected onboarding keeps Plan read-only and excludes protected and known 
    assert.match(system,/User-selected workflow/);
    assert.match(system,/# Vault onboarding/);
    assert.match(system,/parser focus/);
-   assert.match(system,/never permission grants/);
+   assert.match(system,/never permission grants/); assert.doesNotMatch(system,/ignoredPermissions/);
    for(const name of ['write_file','run_shell','mcp_connect','peer_message','delegate_team','memory_save'])assert.ok(!request.tools.some(t=>t.function.name===name),name);
    if(turn++===0)return reply('',[
     call('source','read_range',{path:'README.md',startLine:1,endLine:3}),
