@@ -62,3 +62,21 @@ test('Windows native launchers ignore executable shadows in an untrusted CWD', {
  const child=await exec(process.execPath,['--input-type=module','-e',script],{cwd:project,env:cleanEnv(),windowsHide:true,timeout:30000});const r=JSON.parse(child.stdout);assert.equal(r.a.code,0);assert.equal(r.b.exitCode,0);assert.match(r.b.stdout,/SAFE_NATIVE_SHELL/);assert.match(r.c.error,/Trusted executable/);await assert.rejects(()=>access(marker),/ENOENT/);
  await assert.rejects(()=>trustedExecutable('docker',{projectRoot:project,environment:{PATH:'.'+path.delimiter+project}}),/Trusted executable/);
 }));
+
+test('an NTFS data stream cannot carry a protected file past the model guard',()=>fixture(async({project})=>{
+// NTFS resolves `.env:STASH` to a stream on `.env`, and a stream path never
+// collapses back to the file, so a guard that only ends a name at a separator
+// read the stream contents while the file itself stayed refused.
+if(process.platform!=='win32')return;
+await writeFile(path.join(project,'.env'),'API_KEY=real');
+try{await writeFile(path.join(project,'.env:STASH'),'API_KEY=streamed');}catch{return;}
+for(const target of ['.env','.env:STASH','.env::$DATA','.env:$DATA'])
+ await assert.rejects(fileRead(project,target),/Sensitive files are not available/,target+' must stay unreadable');
+}));
+
+test('the stream guard leaves ordinary files readable',()=>fixture(async({project})=>{
+await writeFile(path.join(project,'README.md'),'# hi');
+assert.equal(await fileRead(project,'README.md'),'# hi');
+assert.equal(await fileRead(project,path.join(project,'README.md')),'# hi');
+assert.equal(await fileRead(project,'./README.md'),'# hi');
+}));

@@ -27,7 +27,16 @@ export async function readBoundedFile(file,maxBytes){
 }
 
 export async function scopedPath(root, target='.', { write=false,allowPrivate=false }={}) {
+  // NTFS resolves 'name:stream' to an alternate data stream on 'name', and that
+  // path never collapses back to the file, so a guard that only ends a segment at
+  // a separator let '.env:STASH' through while refusing '.env'. Judge the name
+  // with the stream suffix removed, so every alias is judged as the file it names.
   const base=await realpath(root), resolved=path.resolve(base,target);
+  const streamOwner=(p)=>{const s=String(p),start=/^[A-Za-z]:/.test(s)?2:0,i=s.indexOf(':',start);return i<0?s:s.slice(0,i);};
+  const streamBase=streamOwner(resolved), streamed=streamBase!==resolved;
+  // A stream form Windows will not resolve still names the file it wanted, so
+  // refuse it before realpath can turn that refusal into a bare ENOENT.
+  if (streamed && !allowPrivate && (modelPrivate(path.relative(base,streamBase))||modelPrivate(streamBase))) throw Error('Sensitive files are not available to model tools');
   const inside=p=>p===base||p.startsWith(base+path.sep);
   if (!inside(resolved)) throw Error('Path escapes the project root. Use project-relative paths; inspect list_files with path "." before choosing a file.');
   let current=resolved,canonical;
