@@ -1,10 +1,11 @@
 import {commandSearch,commandDescription} from './command-discovery.js';
 import {menuHelp} from './menu-help.js';
 import {myApexMenu,preferences} from './my-apex.js';
+import {configCheckpoints} from './config-checkpoints.js';
 
 const item=(value,label,description='',search='')=>({value,label,description,search});
 const groups=[
- {id:'setup',label:'Set up',description:'Configure APEX',search:'settings model provider permissions budget',items:[item('/model','Model and effort','Choose a model and reasoning effort','provider ai'),item('/permissions','Permissions','Choose when APEX asks permission','approval safety'),item('/login','Provider keys','Connect a provider','api key login'),item('/vault','Notes vault','Open or set up your notes','memory folder'),item('/budget','Spending limit','Set a per-turn limit','cost usage')]},
+ {id:'setup',label:'Set up',description:'Configure APEX',search:'settings model provider permissions budget',items:[item('/model','Model and effort','Choose a model and reasoning effort','provider ai'),item('/permissions','Permissions','Choose when APEX asks permission','approval safety'),item('/login','Provider keys','Connect a provider','api key login'),item('/vault','Notes vault','Open or set up your notes','memory folder'),item('/budget','Spending limit','Set a per-turn limit','cost usage'),item('checkpoints','Configuration checkpoints','Save this setup and return to it later','config snapshot restore settings')]},
  {id:'work',label:'Work with someone',description:'Rooms and shared work',search:'friend group collaboration invite',items:[item('/room create','Create a room','Start a shared room','group collaborate'),item('/room join','Join with invitation','Join a shared room','friend code'),item('/room invite','Invite someone','Create an invitation','friend share'),item('/room members','Members','See room members','people'),item('/group','Shared board','Open your shared workspace','group chat')]},
  {id:'notes',label:'Notes',description:'Open or search notes',search:'vault memory search',items:[item('/vault','Open the notes desk','Open your vault','notes folder'),item('/memory find','Search notes','Search project memory','find vault')]},
  {id:'check',label:'Check',description:'Inspect setup and activity',search:'doctor health usage evidence',items:[item('/doctor','Doctor','Check local setup','diagnostics'),item('/health','Health','Inspect health','status'),item('/usage','Usage','See token and cost totals','spending'),item('/evidence','Evidence','Inspect recorded evidence','checks'),item('tour','Learn the keys','Five cards: typing, menus, Esc and F1','tour help keys')]},
@@ -28,10 +29,10 @@ export async function tour(ui){
 
 export async function homeMenu(c){
  const commands=c.ui.commands||[],available=new Set(commands.map(x=>String(x.command||x).toLowerCase()));
- const valid=row=>row.value==='tour'||available.has(row.value.split(/\s+/)[0].toLowerCase());
+ const valid=row=>['tour','checkpoints'].includes(row.value)||available.has(row.value.split(/\s+/)[0].toLowerCase());
  const {pins,aliases}=preferences(await c.store?.readSettings?.()||{});
  const pinned=pins.filter(name=>available.has(name)).slice(0,6).map(name=>item(name,name,commandDescription(name),commandSearch(name)));
- const aliased=Object.entries(aliases).slice(0,6).map(([name,target])=>item(name,name,'Runs '+target,'alias personal'));
+ const aliased=Object.entries(aliases).slice(0,6).map(([name,target])=>item(name,name,'Runs '+target+(available.has(String(target).split(/\s+/)[0].toLowerCase())?'':' · not available right now'),'alias personal'));
  const mine=[...pinned,...aliased];
  const sections=[...(mine.length?[{id:'mine',label:'Yours',description:'Your pinned commands and your own aliases',search:'pinned alias mine personal',items:mine}]:[]),...groups.map(group=>({...group,items:group.items.filter(valid)}))].filter(group=>group.items.length);
  const common=['/setup','/model','/permissions','/effort','/new','/resume','/room','/mcp','/vault','/usage'];
@@ -46,6 +47,7 @@ export async function homeMenu(c){
   const choice=await c.ui.dialog({title,description:menuHelp(title,{items}),items,path:['Home',title]});
   if(choice===null)continue;
   if(choice==='tour'){await tour(c.ui);continue;}
+  if(choice==='checkpoints'){await configCheckpoints(c);continue;}
   if(items.some(row=>row.value===choice)){await c.dispatch(choice);}
  }
 }

@@ -139,6 +139,8 @@ Type `/home` for the Home menu, `?` for where you are and how to get back, `/tou
 
 Home has one **My APEX** door for your own pins and aliases: pin the commands you use, and give a command a name of your own such as `/notes` that runs `/vault`. Both are stored on this computer, are never uploaded, and an alias can never shadow a built-in command.
 
+Home -> Set up -> **Configuration checkpoints** saves the settings you are happy with now - model, mode, permissions, effort, spending limit, context policy, cache timer, animation and endpoints - and returns you to them later. A checkpoint holds no credentials, chats, files or room state, and restoring one shows exactly which settings would change before anything moves.
+
 Before a message leaves the machine, APEX looks for likely credentials - provider keys, GitHub tokens, AWS keys, JWTs, private keys and connection strings with passwords. When it finds one it names the kind, never repeats the secret, and offers **Edit before sending**, **Send once anyway** or **Do not send**. Nothing is sent until you choose.
 
 ### Terminal and model controls

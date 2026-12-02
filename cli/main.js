@@ -417,9 +417,20 @@ export async function run(args=process.argv.slice(2)){
   if(rl){rl.permissions=value;rl.mode=mode;rl.render();}
   await store.writeSettings({permissions:value,defaultMode:mode});
  }
+
+ // A restored configuration takes effect in this terminal too, not only in the
+ // stored settings.
+ function applyCheckpoint(patch){
+  if(patch.defaultModel!==undefined){model=patch.defaultModel;runtime.invalidateModels?.();}
+  if(patch.defaultMode&&['build','plan'].includes(patch.defaultMode))mode=patch.defaultMode;
+  if(patch.permissions&&PERMISSIONS.includes(patch.permissions))permissions=patch.permissions;
+  if(mode==='build'&&permissions==='read-only')permissions='ask';
+  if(rl){rl.permissions=permissions;rl.mode=mode;rl.render();}
+  refreshDashboard().catch(()=>{});
+ }
  rl?.on('permissions',()=>{if(!busy&&rl.active?.history){const current=mode==='plan'?'read-only':permissions;setPermissions(['ask','auto','read-only'][(['ask','auto','read-only'].indexOf(current)+1)%3]).catch(e=>print(e.message));}});
  rl?.on('palette',()=>{if(busy||menuBusy||!rl.active?.history)return;menuBusy=true;openPalette().catch(e=>print(e.message)).finally(()=>{menuBusy=false;});});
- const menuContext={ui:rl,store,runtime,vault,project:()=>project,session:()=>session,mode:()=>mode,print,command:line=>command(line),select:value=>{model=value.model;mode=value.mode;if(rl)rl.mode=mode;},setPermissions};
+ const menuContext={ui:rl,store,runtime,vault,project:()=>project,session:()=>session,mode:()=>mode,print,command:line=>command(line),select:value=>{model=value.model;mode=value.mode;if(rl)rl.mode=mode;},setPermissions,apply:applyCheckpoint};
  const setup=()=>popupSetup(menuContext);
  async function refreshDashboard(){
   if(!rl)return;
@@ -680,7 +691,11 @@ export async function run(args=process.argv.slice(2)){
   // A personal alias runs a real command, but only after every built-in had
   // its chance: an alias can never shadow APEX itself.
   const alias=resolveAlias(name,preferences(await store.readSettings()).aliases,rl?.commands||[]);
-  if(alias)return commandBody(alias+(rest?' '+rest:''),{guided});
+  if(alias){
+   const target=alias.split(/\s+/)[0].toLowerCase();
+   if(!(rl?.commands||[]).some(row=>String(row.command||row).toLowerCase()===target))throw Error('Your alias '+name+' runs '+alias+', which is not available right now. The plugin that provides it may be disabled.');
+   return commandBody(alias+(rest?' '+rest:''),{guided});
+  }
 
   throw Error('Unknown command '+name+'. '+(suggestCommand(name,rl?.commands)||'Use /home to search every command.'));
 
@@ -729,7 +744,7 @@ export async function run(args=process.argv.slice(2)){
 
  try{
 
-  if(options.prompt!==undefined){await chat(options.prompt);return;}
+  if(options.prompt!==undefined){const check=inspectMessage(options.prompt);if(check.guarded)print('Warning: this request looks like a credential ('+check.summary+'). It is sent as written; the terminal cannot ask in one-shot mode.');await chat(options.prompt);return;}
 
   if(!rl)throw Error('Interactive --json requires -p "request".');
 

@@ -1,3 +1,10 @@
+# 0.23.0
+
+- **Configuration checkpoints** (Home -> Set up -> Configuration checkpoints): save the settings you are happy with now and return to them later. A checkpoint holds only the model, mode, permissions, effort, spending limit, context policy, cache timer, animation, provider endpoints and custom provider definitions. Credentials, chats, files, rooms and account state are never part of one, and a restore asks first and shows exactly which settings would change.
+- A restored configuration takes effect in the running terminal, not only in the stored settings.
+- A personal alias whose target is not available - a disabled plugin, for example - says so instead of failing as an unknown command, and Home shows that alias as unavailable rather than hiding it.
+- A one-shot run (`apex -p "..."`) warns on the console when the request looks like a credential, because there is no terminal to ask in.
+
 # 0.22.0
 
 - **Safe Paste**: a message that carries a likely credential - provider key, GitHub token, AWS key, JWT, private key or connection string with a password - is noticed locally before the first request. The warning names the kind and never repeats the secret, and offers edit, send once or do not send. Nothing is sent until you choose, and ordinary text is never slowed down.

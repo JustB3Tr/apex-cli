@@ -60,7 +60,8 @@ export async function myApexMenu(c){
  const {ui,store}=c;
  if(!ui||!store)return;
  const commands=ui.commands||[];
- while(true){
+ let rounds=0;
+ while(rounds++<50){
   const {pins,aliases}=preferences(await store.readSettings());
   const aliasNames=Object.keys(aliases);
   const items=[
