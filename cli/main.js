@@ -29,6 +29,7 @@ import {accountCommands,ACCOUNT_HELP} from './account-commands.js';
 import {remoteCommands,REMOTE_HELP} from './remote-commands.js';
 import {confirmSecretMessage,inspectMessage,SECRET_ACTIONS} from './secret-guard.js';
 import {preferences,resolveAlias} from './my-apex.js';
+import {runCommandEchoing} from './command-echo.js';
 
 import {extensionCommands,EXTENSION_HELP} from './extension-commands.js';
 
@@ -778,7 +779,7 @@ export async function run(args=process.argv.slice(2)){
    try{
     if(line.startsWith('/')){
      const action=await classifyInput(rl,line,rl.lastSubmission?.pasted,{destination:groupControl?.tab==='group'?'group':'agent'});
-     if(action==='command')await command(line);else if(action==='message'){
+     if(action==='command')await runCommandEchoing(rl,()=>command(line));else if(action==='message'){
       const verdict=await guardMessage(line);
       if(verdict===SECRET_ACTIONS.EDIT){prefill=line;continue;}
       if(verdict===SECRET_ACTIONS.CANCEL){print('Message not sent.');continue;}

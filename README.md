@@ -6,7 +6,7 @@
 
 A terminal-native coding workspace built around **collaboration**, **saved context** and an **Obsidian-compatible vault**. Bring your own API provider or local model, work in personal and shared chats, and keep decisions connected to the code and evidence behind them.
 
-**Early release 0.23.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
+**Early release 0.24.0** · **Source-Available Use License for new releases** · **Node.js 22+** (24 recommended) · **Not open source**
 
 [Get started](#get-started) · [Why APEX](#why-apex) · [Collaboration](#collaborate-with-people-and-their-agents) · [Commands](#command-reference) · [Development](#development-and-verification)
 

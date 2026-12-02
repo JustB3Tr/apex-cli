@@ -18,7 +18,7 @@ test('late clipboard read cannot paste into a different prompt',async()=>{
 });
 test('every popup receives navigation help and wrapped descriptions keep mouse selection aligned',async()=>{
  const f=uiFixture({read:async()=>'',write:async()=>{}});f.ui.output.columns=50;
- try{const answer=f.ui.dialog({title:'Test',description:'This detailed explanation wraps across several lines so the click target must follow the actual menu layout.',items:[{value:'picked',label:'Choose me'}]});assert.match(f.screen(),/F6 copy/);const hit=f.ui.dialogHits[0];f.ui.handleMouse(0,1,hit.row);assert.equal(await answer,'picked');assert.match(menuHelp('Paste room invitation'),/server address is included/);}finally{f.close();}
+ try{const answer=f.ui.dialog({title:'Test',description:'This detailed explanation wraps across several lines so the click target must follow the actual menu layout.',items:[{value:'picked',label:'Choose me'}]});assert.match(f.screen(),/Esc close/);const hit=f.ui.dialogHits[0];f.ui.handleMouse(0,1,hit.row);assert.equal(await answer,'picked');assert.match(menuHelp('Paste room invitation'),/server address is included/);}finally{f.close();}
 });
 test('clipboard writes send literal content via stdin, never a shell argument',async()=>{
  const calls=[];const cb=systemClipboard({platform:'win32',run:(command,args,options,done)=>{const input={on(){},end(value){calls.push({command,args,value});queueMicrotask(()=>done(null,''));}};return {stdin:input};}});

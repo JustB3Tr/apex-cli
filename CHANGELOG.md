@@ -1,3 +1,8 @@
+# 0.24.0
+
+- **A cancelled menu no longer leaves a phantom command in the transcript.** Typing `/model` and pressing Esc used to leave `> /model` in the scrollback as if the command had run. The line is now taken back out when a menu ends without a choice; a menu that answered keeps its line.
+- **Dialogs stopped repeating `F6 copy · F7 paste` on a row of their own.** The hint now names only the clipboard key relevant to the current menu, so the `Esc` route is no longer competing with clipboard noise. F1 still explains both keys.
+
 # 0.23.0
 
 - **Configuration checkpoints** (Home -> Set up -> Configuration checkpoints): save the settings you are happy with now and return to them later. A checkpoint holds only the model, mode, permissions, effort, spending limit, context policy, cache timer, animation, provider endpoints and custom provider definitions. Credentials, chats, files, rooms and account state are never part of one, and a restore asks first and shows exactly which settings would change.

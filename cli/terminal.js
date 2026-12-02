@@ -81,8 +81,8 @@ export class TerminalUI extends EventEmitter{
    inputIndex=lines.length;
    const prefix=d.items?(inner>=24?'Search: ':'Find: '):'> ',capacity=Math.max(1,inner-cellWidth(prefix)),display=a.secret?'':this.display(a.text),before=a.secret?'':this.display(graphemes(a.text).slice(0,a.cursor).join('')),editor=inputWindow(display,graphemes(before).length,capacity);
    lines.push(fg(PALETTE.cyan,prefix)+(a.secret?(a.text?'[hidden]':dim(d.defaultValue??d.placeholder)):clean(editor.text)||dim(d.defaultValue??d.placeholder)));
-   const trailForHint=d.path?.length?d.path:this.dialogTitles,escWord=trailForHint.length>1?'Esc back':trailForHint.length===1?'Esc close':'Esc cancel',hint=inner<58?(d.items?'↑↓ Enter '+escWord+' F1':'Enter '+escWord+' F1'):(d.items?'↑↓ choose · Enter select · '+escWord+' · F1 help':'Enter continue · '+escWord+' · F1 help');
-   const footer=[dim(this.clipboardNotice||hint),...(height>=14&&!a.secret?[dim('F6 copy · F7 paste')]:[])];
+   const trailForHint=d.path?.length?d.path:this.dialogTitles,escWord=trailForHint.length>1?'Esc back':trailForHint.length===1?'Esc close':'Esc cancel',hint=inner<58?(d.items?'↑↓ Enter '+escWord+' F1':'Enter '+escWord+' F1'):(d.items?'↑↓ choose · Enter select · '+escWord+' · F6 copy · F1 help':'Enter continue · '+escWord+' · F7 paste · F1 help');
+   const footer=[dim(this.clipboardNotice||hint)];
    const selected=items[a.selection],details=inner<48&&height>=16&&selected?.description?wrapCells(clean(selected.description),inner).slice(0,height>=22?2:1):[];
    if(d.items){
     if(height>=14)lines.push('');
@@ -106,7 +106,7 @@ export class TerminalUI extends EventEmitter{
   this.dialogHits=visibleRows.filter(r=>r.line<lines.length).map(r=>({row:top+r.line+1,item:r.item}));this.mouse(Boolean(d.items)&&!a.helpExpanded);this.drawn=false;
  }
 
- finishDialog(value){const a=this.active;this.active=null;this.mouse(false);a.resolve(value);}
+ finishDialog(value){const a=this.active;this.active=null;this.mouse(false);this.lastDialogCancelled=value===null||value==='';a.resolve(value);}
  handleMouse(button,x,y,release=false){
   if(button!==0||release)return;
   if(this.active?.dialog){const hit=x>=this.dialogBounds?.left&&x<=this.dialogBounds?.right?this.dialogHits?.find(h=>h.row===y):null;if(hit)this.finishDialog(hit.item.value);return;}
