@@ -126,7 +126,34 @@ function textOf(data){
  if(data.includes(0))throw Error('Choose a UTF-8 Markdown note without NUL bytes');
  try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch{throw Error('Choose valid UTF-8 Markdown');}
 }
-function notePrivate(file,text){return file.split('/').some(standardPrivate)||core.privateNote({file,text});}
+function frontmatterFields(text){
+ const source=String(text).replace(/^\uFEFF/,'');
+ if(!/^---[ \t]*\r?\n/.test(source))return null;
+ const start=source.indexOf('\n')+1,tail=source.slice(start,Math.min(source.length,start+8193)),end=/^---[ \t]*\r?$/m.exec(tail);
+ if(!end)return null;
+ const fields={};
+ for(const line of tail.slice(0,end.index).split(/\r?\n/)){
+  const m=/^([A-Za-z_]+)[ \t]*:[ \t]*(.*)$/.exec(line);if(!m)continue;
+  const key=m[1].toLowerCase();if(!['visibility','room','roomid','room_id','audience','recipients','kind','source','apex_id'].includes(key))continue;
+  fields[key]=m[2].trim().replace(/^["']|["']$/g,'');
+ }
+ return fields;
+}
+// Room-aware like vault.js sharedNote: a directed room message or a generated
+// Chats/Home index is private even when its frontmatter says visibility: shared.
+function notePrivate(file,text){
+ if(file.split('/').some(standardPrivate)||core.privateNote({file,text}))return true;
+ const f=frontmatterFields(text);
+ if(!f)return /^(?:Home\.md$|Chats(?:\/|$))/i.test(file);
+ const broadcast=String(f.audience||'').trim().toLowerCase()==='broadcast';
+ if(!broadcast){
+  if(/^(?:Home\.md$|Chats(?:\/|$))/i.test(file))return true;
+  const kind=(f.kind||'').toLowerCase();
+  if(['chat','message'].includes(kind)||f.room||f.roomid||f.room_id||Object.hasOwn(f,'audience')||Object.hasOwn(f,'recipients')||/(?:^|\b)(?:room|chat|message):/i.test(f.source||'')||/^(?:room|chat|message|collaboration):/i.test(f.apex_id||''))return true;
+ }
+ if(!Object.hasOwn(f,'visibility')&&/^visibility:[ \t]*["']?private\b/mi.test(text))return true;
+ return false;
+}
 function limitError(what){return Error('Vault '+what+' exceeds the bounded operation limit; no transfer was written');}
 
 // strict scans reject links, oversized/binary notes and incomplete results.
