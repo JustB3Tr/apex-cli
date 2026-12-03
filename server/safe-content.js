@@ -15,7 +15,7 @@ export function cleanText(value){return String(value).replace(/\x1b\[[0-9;]*[A-Z
 // '\b' cannot open before a '-' (both are non-word), so xox- and glpat- forms
 // are anchored with a lookbehind instead.
 const TOKEN_SHAPES='(?<![A-Za-z0-9])(?:sk-(?:or-v1-|ant-[\\w-]*-)?[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,}|npm_[A-Za-z0-9]{24,}|hf_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16}|SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}|HRKU-[A-Za-z0-9_-]{24,}|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}|x(?:ox[abposr]|app)-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,}|[rs]k_(?:live|test)_[A-Za-z0-9]{16,})';
-export function scrub(text){let value=String(text);for(const [key,secret] of Object.entries(process.env))if(/KEY|TOKEN|SECRET|PASSWORD/i.test(key)&&secret?.length>=10)value=value.split(secret).join('[REDACTED]');for(const secret of registered)value=value.split(secret).join('[REDACTED]');return value.replace(/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|$)/gi,'[REDACTED]').replace(/\b(https?:\/\/)[^\s:@/]+:[^\s/]+@/gi,'$1[REDACTED]@').replace(/\b(AWS_SECRET_(?:ACCESS_)?KEY\s*[:=]\s*)(["']?)[A-Za-z0-9\/+=]{40}\2/gi,'$1[REDACTED]').replace(new RegExp(TOKEN_SHAPES,'g'),'[REDACTED]');}
+export function scrub(text){let value=String(text);for(const [key,secret] of Object.entries(process.env))if(/KEY|TOKEN|SECRET|PASSWORD/i.test(key)&&secret?.length>=10)value=value.split(secret).join('[REDACTED]');for(const secret of registered)value=value.split(secret).join('[REDACTED]');return value.replace(/-----BEGIN[ \t]+[A-Za-z0-9 ._-]*PRIVATE[ \t]+KEY[A-Za-z0-9 ._-]*-----[\s\S]*?(?:-----END[ \t]+[A-Za-z0-9 ._-]*PRIVATE[ \t]+KEY[A-Za-z0-9 ._-]*-----|$)/gi,'[REDACTED]').replace(/\b([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^\s:@/]+:[^\s/]+@/g,'$1[REDACTED]@').replace(/([A-Za-z0-9_]*AWS[_-]?SECRET[_-]?(?:ACCESS[_-]?)?KEY["']?\s*[:=]\s*)(["']?)[A-Za-z0-9\/+=_.-]{16,}\2/gi,'$1$2[REDACTED]$2').replace(/([A-Za-z0-9_]*AWS[_-]?(?:SESSION|SECURITY)[_-]?TOKEN["']?\s*[:=]\s*)(["']?)[A-Za-z0-9\/+=_.-]{16,}\2/gi,'$1$2[REDACTED]$2').replace(new RegExp(TOKEN_SHAPES,'g'),'[REDACTED]');}
 
 // Likely secrets, named by kind. The token shapes here are the ones scrub()
 // removes; the extra shapes below are shapes only, so a warning can name them
@@ -24,10 +24,12 @@ const SECRET_SHAPES=[
  {kind:'provider-key',label:'provider API key',re:/\b(?:sk-(?:or-v1-|ant-[\w-]*-)?[A-Za-z0-9_-]{24,}|npm_[A-Za-z0-9]{24,}|hf_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{30,})\b/g},
  {kind:'git-token',label:'GitHub token',re:/\b(?:gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{24,})\b/g},
  {kind:'aws-key',label:'AWS access key',re:/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g},
- {kind:'url-credentials',label:'URL with credentials',re:/\bhttps?:\/\/[^\s:@/]+:[^\s/]+@/g},
+ {kind:'url-credentials',label:'URL with credentials',re:/\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s:@/]+:[^\s/]+@/g},
  {kind:'jwt',label:'JSON web token',re:/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g},
- {kind:'private-key',label:'private key',re:/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g},
- {kind:'connection-string',label:'connection string with a password',re:/\b(?:postgres|postgresql|mysql|mongodb\+srv|mongodb|redis|amqp|ftp):\/\/[^\s:@/]+:[^\s@/]+@/g},
+ {kind:'private-key',label:'private key',re:/-----BEGIN[ \t]+[A-Za-z0-9 ._-]*PRIVATE[ \t]+KEY[A-Za-z0-9 ._-]*-----/g},
+ {kind:'aws-secret',label:'AWS secret access key',re:/[A-Za-z0-9_]*AWS[_-]?SECRET[_-]?(?:ACCESS[_-]?)?KEY["']?\s*[:=]/gi},
+ {kind:'aws-session-token',label:'AWS session token',re:/[A-Za-z0-9_]*AWS[_-]?(?:SESSION|SECURITY)[_-]?TOKEN["']?\s*[:=]/gi},
+
  {kind:'slack-token',label:'Slack token',re:/(?<![A-Za-z0-9])x(?:ox[abposr]|app)-[A-Za-z0-9-]{10,}(?![A-Za-z0-9])/g},
  {kind:'stripe-key',label:'Stripe key',re:/(?<![A-Za-z0-9])[rs]k_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g},
  {kind:'gitlab-token',label:'GitLab token',re:/(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9])/g},
