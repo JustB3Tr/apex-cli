@@ -57,3 +57,21 @@ test('an unreachable model catalog no longer masquerades as a pricing error',asy
  try{const result=await chat(f);assert.match(result.error,/catalog unreachable/i);assert.doesNotMatch(result.error,/Price unavailable/);assert.ok(sends<=1,'only the catalog probe, never a paid request');}
  finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
 });
+
+test('a failed catalog for one provider does not mask pricing for another',async()=>{
+ const home=await mkdtemp(path.join(os.tmpdir(),'apex-ph-multi-')),previous=process.env.APEX_ALLOW_UNPRICED;delete process.env.APEX_ALLOW_UNPRICED;
+ try{
+  const {store}=await createStore(path.join(home,'state')),project=await store.createProject({name:'Fixture',path:path.join(home,'project')}),session=await store.createSession({projectId:project.id});
+  await store.writeSettings({providers:{company:customProvider('company','https://company.example/v1','COMPANY_FIXTURE_KEY'),other:customProvider('other','https://other.example/v1','OTHER_FIXTURE_KEY')}});
+  let fetches=0;
+  const fetch=async url=>{fetches++;if(String(url).includes('company.example'))return new Response('boom',{status:500});if(String(url).includes('other.example'))return Response.json({data:[{id:'fixture'}]});return Response.json({data:[]});};
+  const runtime=createRuntime({store,getCredential:async()=> 'fake-key-no-inference',fetch});
+  try{
+   await runtime.listModels('company');
+   const result=await runtime.chat({projectId:project.id,sessionId:session.id,message:'test',model:'other:fixture'});
+   assert.match(result.error,/Price unavailable/);
+   assert.doesNotMatch(result.error,/catalog unreachable/);
+   assert.equal(fetches,2,'two catalog probes, no paid inference');
+  }finally{await runtime.close();}
+ }finally{if(previous!==undefined)process.env.APEX_ALLOW_UNPRICED=previous;await rm(home,{recursive:true,force:true});}
+});

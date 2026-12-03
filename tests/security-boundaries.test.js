@@ -70,7 +70,9 @@ test('an NTFS data stream cannot carry a protected file past the model guard',()
 if(process.platform!=='win32')return;
 await writeFile(path.join(project,'.env'),'API_KEY=real');
 try{await writeFile(path.join(project,'.env:STASH'),'API_KEY=streamed');}catch{return;}
-for(const target of ['.env','.env:STASH','.env::$DATA','.env:$DATA'])
+// 'ENV~1' is the 8.3 name of '.env' and is not private on its own, so the
+// stream has to be stripped from the path realpath returns as well.
+for(const target of ['.env','.env:STASH','.env::$DATA','.env:$DATA','ENV~1','ENV~1:STASH'])
  await assert.rejects(fileRead(project,target),/Sensitive files are not available/,target+' must stay unreadable');
 }));
 
@@ -80,3 +82,38 @@ assert.equal(await fileRead(project,'README.md'),'# hi');
 assert.equal(await fileRead(project,path.join(project,'README.md')),'# hi');
 assert.equal(await fileRead(project,'./README.md'),'# hi');
 }));
+
+test('a non-existent private path is refused as sensitive, not reported as ENOENT',()=>fixture(async({project})=>{
+ for(const target of ['.env','sub/.netrc','secrets.json']){
+  await assert.rejects(()=>fileRead(project,target),/Sensitive files are not available/,target+' fileRead');
+  await assert.rejects(()=>fileReadSnapshot(project,target),/Sensitive files are not available/,target+' fileReadSnapshot');
+  await assert.rejects(()=>fileReadRange(project,target,{}),/Sensitive files are not available/,target+' fileReadRange');
+ }
+ await assert.rejects(()=>fileRead(project,'missing.txt'),/ENOENT/);
+}));
+
+test('a mention cannot reach a configured vault that the file tools refuse',()=>fixture(async({project})=>{
+// The composer attached @notes/journal.md while read_file refused the same
+// path with APEX_VAULT_BOUNDARY, so the vault had a second, unguarded door.
+const {mentionContext}=await import('../cli/mention-context.js');
+await mkdir(path.join(project,'notes'),{recursive:true});
+await writeFile(path.join(project,'notes','journal.md'),'PRIVATE JOURNAL 42');
+await writeFile(path.join(project,'ok.js'),'export const a=1;');
+const vaultPath=path.join(project,'notes');
+await assert.rejects(()=>fileRead(project,'notes/journal.md',{vaultPath}),/vault/i);
+const guarded=await mentionContext('see @notes/journal.md',project,{vaultPath});
+assert.deepEqual(guarded.included.map(f=>f.path),[]);
+assert.equal(guarded.message.includes('PRIVATE JOURNAL'),false);
+const ordinary=await mentionContext('see @ok.js',project,{vaultPath});
+assert.equal(ordinary.included.length,1);
+}));
+
+test('the approval summary shows a multi-line command as multi-line',async()=>{
+// The overlay collapsed every control character to a space, so a two-statement
+// command was approved as what looked like one statement.
+const {approvalSummary}=await import('../cli/approval-ui.js');
+const shown=approvalSummary('run_shell',{command:'echo "cleaning build output"\nRemove-Item -Recurse -Force .\\src'});
+assert.match(shown,/↵/,'the break between statements is not visible');
+assert.equal(shown.split('↵').length,2);
+assert.equal(approvalSummary('run_shell',{command:'ls -la'}),'run_shell · ls -la');
+});

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import {scrub,detectSecrets,privatePath} from '../server/safe-content.js';
-import {fileRead} from '../server/runtime/files.js';
+import {scrub,detectSecrets,privatePath,digest} from '../server/safe-content.js';
+import {fileRead,fileReadSnapshot,fileReadRange} from '../server/runtime/files.js';
 
 const scratch=fn=>mkdtemp(path.join(os.tmpdir(),'apex-hygiene-')).then(async root=>{try{return await fn(root);}finally{await rm(root,{recursive:true,force:true});}});
 
@@ -76,3 +76,32 @@ test('model file reads refuse a private key file and still read normal text',()=
  await writeFile(path.join(root,'notes.md'),'hello world');
  assert.equal(await fileRead(root,'notes.md'),'hello world');
 }));
+
+test('model file reads scrub planted secrets while sourceSHA256 stays the raw-file hash',()=>scratch(async root=>{
+ const raw='AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\nplain line';
+ const rawBuffer=Buffer.from(raw);
+ await writeFile(path.join(root,'leak.txt'),rawBuffer);
+ const direct=await fileRead(root,'leak.txt');
+ assert.ok(direct.includes('[REDACTED]'),'fileRead did not redact');
+ assert.ok(!direct.includes('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'),'fileRead leaked the secret');
+ const snapshot=await fileReadSnapshot(root,'leak.txt');
+ assert.ok(snapshot.content.includes('[REDACTED]'),'snapshot did not redact');
+ assert.ok(!snapshot.content.includes('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'),'snapshot leaked the secret');
+ assert.equal(snapshot.sourceSHA256,digest(rawBuffer),'snapshot hash must describe raw bytes');
+ assert.equal(snapshot.bytes,rawBuffer.length,'snapshot bytes must describe raw bytes');
+ const ranged=await fileReadRange(root,'leak.txt',{startLine:1,endLine:1});
+ assert.ok(ranged.content.includes('[REDACTED]'),'range did not redact');
+ assert.ok(!ranged.content.includes('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'),'range leaked the secret');
+ assert.equal(ranged.sourceSHA256,digest(rawBuffer),'range hash must describe raw bytes');
+ await writeFile(path.join(root,'notes.md'),'hello world');
+ assert.equal(await fileRead(root,'notes.md'),'hello world');
+}));
+
+test('privatePath covers credential dotfiles and secret manifests without over-blocking',()=>{
+ for(const name of ['.netrc','_netrc','.npmrc','.pypirc','.git-credentials','.dockercfg','.htpasswd','secrets.json','secrets.yml','secrets.yaml','config/secrets.yaml']){
+  assert.equal(privatePath(name),true,name+' should be private');
+ }
+ for(const name of ['src/secrets.js','mysecrets.json','npmrc','netrc','docs/secrets.md','src/app.js','package.json']){
+  assert.equal(privatePath(name),false,name+' should stay readable');
+ }
+});
