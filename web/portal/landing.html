@@ -3,69 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>APEX — your coding agent, on your computer</title>
+<meta name="color-scheme" content="dark">
+<title>APEX — a coding agent on your computer</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="landing">
 <header class="top">
-  <div class="brand"><span class="logo">APEX</span><span class="meta">local-first coding agent</span></div>
+  <a class="brand" href="/"><span class="logo">APEX</span><span class="meta">local-first coding agent</span></a>
   <nav class="actions">
-    <a class="btn ghost" href="{{REPO}}" target="_blank" rel="noreferrer">★ Star on GitHub</a>
-    <a class="btn" href="/app">Open the app</a>
+    <a class="navlink" href="{{REPO}}" target="_blank" rel="noreferrer">Star on GitHub</a>
+    <a class="btn ghost" href="/app">Open the app</a>
   </nav>
 </header>
 <main class="wrap">
   <section class="hero">
-    <h1>Watch the agent work. Keep the keys.</h1>
-    <p class="lead">APEX is a terminal coding agent with a live cockpit, guided setup and evidence for every change. Saved provider keys use local OS-backed storage and authenticate with their provider. Hosted model requests send prompts and may include project or vault excerpts and tool results.</p>
-    <div class="row">
-      <a class="btn" href="#setup">Set it up</a>
-      <a class="btn ghost" href="#signin">Sign in</a>
-      <span class="chip">model: {{MODEL}}</span>
+    <div class="hero-copy">
+      <p class="eyebrow">Terminal agent · live cockpit</p>
+      <h1>Watch the agent work.<br>Keep the keys.</h1>
+      <p class="lead">APEX runs commands, edits files and shows the evidence for each change. You approve the steps, and your provider keys stay in this computer's storage.</p>
+      <div class="row hero-actions">
+        <a class="btn" href="#setup">Set it up</a>
+        <a class="btn ghost" href="#signin">Sign in</a>
+      </div>
+      <p class="fine">Saved provider keys use local OS-backed storage. Hosted model requests send prompts and may include project or vault excerpts and tool results.</p>
     </div>
+    <figure class="cockpit" role="img" aria-label="APEX cockpit preview: a prompt, a tool approval and a passing test run">
+      <div class="cockpit-bar">
+        <span class="cockpit-title">apex</span>
+        <span class="cockpit-path">~/projects/apex-cli</span>
+        <span class="cockpit-mode">build</span>
+      </div>
+      <div class="cockpit-body">
+        <p class="term-you"><span class="term-role">You</span>Fix the failing MCP test and run the suite</p>
+        <div class="term-approval">
+          <p class="term-question">Allow <code>run_shell</code>? <span class="term-command">npm test</span></p>
+          <div class="term-actions"><span class="term-btn primary">Allow</span><span class="term-btn">Deny</span></div>
+        </div>
+        <ol class="term-steps">
+          <li><span class="term-mark" aria-hidden="true">✓</span><span>Ran <code>npm test</code> · 672 passed</span></li>
+          <li><span class="term-mark" aria-hidden="true">✓</span><span>Edited 2 files · <span class="plus">+18</span> <span class="minus">−6</span></span></li>
+          <li><span class="term-mark" aria-hidden="true">✓</span><span>Checks passed</span></li>
+        </ol>
+        <p class="term-foot"><span>build</span><span>672 tests</span><span>$0.41 spend</span></p>
+      </div>
+    </figure>
   </section>
 
-  <section id="setup" class="card">
-    <h2>Set up in four steps</h2>
-    <p>The npm package is CLI-only and does not include the web portal. Run it from a source checkout on your computer.</p>
+  <section id="setup" class="block setup">
+    <div class="section-head">
+      <h2>Set up in four steps</h2>
+      <p class="meta">The npm package is CLI-only and does not include the web portal. Run it from a source checkout on your computer.</p>
+    </div>
     <ol class="steps">
-      <li><strong>Install Node.js 22+ and Git.</strong></li>
-      <li><strong>Clone and install the source checkout.</strong><br><code>git clone {{REPO}}.git</code><br><code>cd apex-cli</code><br><code>npm install</code></li>
-      <li><strong>Start the portal from the checkout.</strong><br><code>node bin/apex.js portal --port 8800</code><span class="meta">Leave this terminal running. The server binds to loopback only.</span></li>
-      <li><strong>Open the portal on this computer.</strong><br><a href="http://127.0.0.1:8800/">http://127.0.0.1:8800/</a><span class="meta">Create an account or sign in.</span></li>
+      <li>
+        <strong>Install Node.js 22+ and Git.</strong>
+        <span>Both are required to run the CLI from source.</span>
+      </li>
+      <li>
+        <strong>Clone and install the source checkout.</strong>
+        <code>git clone {{REPO}}.git</code>
+        <code>cd apex-cli</code>
+        <code>npm install</code>
+      </li>
+      <li>
+        <strong>Start the portal from the checkout.</strong>
+        <code>node bin/apex.js portal --port 8800</code>
+        <span class="meta">Leave this terminal running. The server binds to loopback only.</span>
+      </li>
+      <li>
+        <strong>Open the portal on this computer.</strong>
+        <a href="http://127.0.0.1:8800/">http://127.0.0.1:8800/</a>
+        <span class="meta">Create an account or sign in.</span>
+      </li>
     </ol>
-    <p class="meta">For chats, open another terminal in the checkout and run <code>node bin/apex.js "path/to/your/project"</code> with your project path. Choose a model and send a message in the CLI; the portal lists saved, non-empty chats from the same APEX home. Refresh the app to see new chats.</p>
+    <p class="note">For chats, open another terminal in the checkout and run <code>node bin/apex.js "path/to/your/project"</code> with your project path. Choose a model and send a message in the CLI; the portal lists saved, non-empty chats from the same APEX home. Refresh the app to see new chats.</p>
   </section>
 
-  <section class="card">
-    <h2>Providers built in <span class="count">{{PROVIDER_COUNT}}</span></h2>
-    <p class="meta">Keys are optional until you pick a hosted model. Local providers need no key.</p>
-    <div class="provider head"><div>Provider</div><div class="pmeta">Access · Protocol</div></div>
-    <div class="providers">{{PROVIDERS}}</div>
+  <section class="block">
+    <div class="section-head">
+      <h2>Providers built in <span class="count">{{PROVIDER_COUNT}}</span></h2>
+      <p class="meta">Keys are optional until you pick a hosted model. Local providers need no key.</p>
+    </div>
+    <ul class="providers">{{PROVIDERS}}</ul>
   </section>
 
-  <section class="card">
-    <h2>Known models</h2>
+  <section class="block">
+    <div class="section-head">
+      <h2>Known models</h2>
+    </div>
     <div class="models">{{MODELS}}</div>
   </section>
 
-  <section id="signin" class="card narrow">
-    <h2>Sign in</h2>
-    <p class="meta">Email or phone + password. Accounts are local to this APEX home; phone accounts do not send SMS. GitHub, Google, Apple and SSO buttons appear when OAuth is configured.</p>
-    <div class="authrow">{{AUTH}}</div>
-    <form id="emailform" class="form">
-      <label>Email or phone<input name="email" type="text" autocomplete="username" inputmode="email" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="12" required></label>
-      <label>Invite code <span class="meta">(after the first account)</span><input name="invite" type="text" autocomplete="off"></label>
-      <div class="row">
-        <button class="btn" type="submit" data-mode="login">Sign in</button>
-        <button class="btn ghost" type="submit" data-mode="signup">Create account</button>
-      </div>
-    </form>
-    <p id="autherror" class="error" role="alert"></p>
+  <section id="signin" class="block signin">
+    <div class="signin-copy">
+      <h2>Sign in</h2>
+      <p class="meta">Accounts are local to this APEX home; phone accounts do not send SMS. Use the email or phone and password you set here.</p>
+      <p class="meta">GitHub, Google, Apple and SSO sign-in appear here when OAuth is configured.</p>
+    </div>
+    <div class="signin-form">
+      <div class="authrow">{{AUTH}}</div>
+      <form id="emailform" class="form">
+        <label>Email or phone<input name="email" type="text" autocomplete="username" inputmode="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" minlength="12" required></label>
+        <label><span>Invite code <span class="meta">(after the first account)</span></span><input name="invite" type="text" autocomplete="off"></label>
+        <div class="row">
+          <button class="btn" type="submit" data-mode="login">Sign in</button>
+          <button class="btn ghost" type="submit" data-mode="signup">Create account</button>
+        </div>
+      </form>
+      <p id="autherror" class="error" role="alert"></p>
+    </div>
   </section>
 </main>
-<footer class="foot"><span class="meta">APEX · <a href="{{REPO}}" target="_blank" rel="noreferrer">source, issues and stars</a> · local-first by default</span></footer>
+<footer class="foot"><span>APEX</span><span>·</span><a href="{{REPO}}" target="_blank" rel="noreferrer">source, issues and stars</a><span>·</span><span>local-first by default</span></footer>
 <script src="/landing.js"></script>
 </body>
 </html>

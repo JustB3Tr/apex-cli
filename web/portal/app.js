@@ -50,6 +50,7 @@ async function loadChats() {
 async function openChat(id) {
   const chat = await api('/api/chats/' + encodeURIComponent(id));
   currentChat = { id, projectId: lastChats.find((c) => c.id === id)?.projectId };
+  $('empty').hidden = true;
   $('chat-title').textContent = chat.title;
   $('chat-meta').textContent = chat.project + ' · ' + chat.messages.length + ' messages';
   $('share').hidden = false; $('export').hidden = false;
@@ -65,7 +66,7 @@ async function openChat(id) {
   for (const message of chat.messages) {
     if (!['user', 'assistant'].includes(message.role)) continue;
     const article = el('article', 'message ' + message.role);
-    article.append(el('div', 'role', message.role === 'user' ? 'You' : '✦ APEX'));
+    article.append(el('div', 'role', message.role === 'user' ? 'You' : 'APEX'));
     if (message.role === 'assistant') { const content = el('div', 'content'); content.innerHTML = renderMarkdown(message.content); article.append(content); }
     else article.append(el('div', 'content', message.content));
     if (message.usage) article.append(el('div', 'meta usage', `${message.usage.inputTokens ?? '?'} in / ${message.usage.outputTokens ?? '?'} out`));
@@ -243,8 +244,11 @@ async function loadVaults() {
   const { projects } = await api('/api/vault');
   const select = $('vault-project'); select.replaceChildren();
   for (const project of projects) { const option = el('option', '', project.name); option.value = project.id; select.append(option); }
-  if (projects.length) await loadVaultFiles();
-  else $('vault-files').replaceChildren(el('p', 'meta', 'No project has a vault yet. Run /vault in the terminal.'));
+  const has = projects.length > 0;
+  $('vault-project-row').hidden = !has;
+  $('vault-split').hidden = !has;
+  $('vault-empty').hidden = has;
+  if (has) await loadVaultFiles();
 }
 
 async function loadVaultFiles() {

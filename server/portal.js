@@ -101,9 +101,8 @@ function oauthConfig() {
 
 function authButtons(config) {
   const buttons = [];
-  buttons.push(config.github ? '<a class="auth" href="/auth/github">Continue with GitHub</a>' : '<span class="auth disabled" title="Set APEX_WEB_GITHUB_CLIENT_ID and APEX_WEB_GITHUB_CLIENT_SECRET">GitHub · not configured</span>');
+  if (config.github) buttons.push('<a class="auth" href="/auth/github">Continue with GitHub</a>');
   for (const provider of config.oidc) buttons.push(`<a class="auth" href="/auth/oidc/${encodeURIComponent(provider.id)}">Continue with ${escapeHtml(provider.name || provider.id)}</a>`);
-  if (!config.oidc.length) buttons.push('<span class="auth disabled" title="Set APEX_WEB_OIDC to a JSON list of {id,name,issuer,clientId,clientSecret}">Google / Apple / SSO · not configured</span>');
   return buttons.join('');
 }
 
@@ -153,7 +152,11 @@ async function providerRows(store, home) {
 }
 
 function providerCards(rows) {
-  return rows.map((row) => `<div class="provider"><div class="pname">${escapeHtml(row.name)}</div><div class="pmeta"><span>${row.local ? 'local' : row.source === 'missing' ? 'key needed' : 'key ' + row.source}</span><span>${escapeHtml(row.protocol)}</span></div></div>`).join('');
+  return rows.map((row) => {
+    const state = row.local ? 'local' : row.source === 'missing' ? 'key needed' : 'key ' + row.source;
+    const protocol = row.protocol && row.protocol !== 'openai-compatible' ? ' · ' + row.protocol : '';
+    return `<li class="provider"><span class="pname">${escapeHtml(row.name)}</span><span class="pmeta">${escapeHtml(state)}${escapeHtml(protocol)}</span></li>`;
+  }).join('');
 }
 
 const VAULT_MAX_FILES = 300, VAULT_MAX_SOURCE_BYTES = 1_000_000, VAULT_MAX_NOTE_UNITS = 200_000;

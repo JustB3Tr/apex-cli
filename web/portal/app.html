@@ -3,39 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>APEX app</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="app">
 <header class="top">
-  <div class="brand"><span class="logo">APEX</span><span id="who" class="meta"></span></div>
+  <a class="brand" href="/"><span class="logo">APEX</span><span id="who" class="meta"></span></a>
   <nav class="actions">
-    <button class="btn ghost" id="invite" hidden>Invite</button>
-    <button class="btn ghost" id="logout">Sign out</button>
-    <a class="btn ghost" href="https://github.com/JustB3Tr/apex-cli" target="_blank" rel="noreferrer">★ GitHub</a>
-    <a class="btn ghost" href="/">Home</a>
+    <button class="navlink" id="invite" hidden>Invite</button>
+    <a class="navlink" href="https://github.com/JustB3Tr/apex-cli" target="_blank" rel="noreferrer">GitHub</a>
+    <button class="navlink" id="logout">Sign out</button>
   </nav>
 </header>
 <main class="wrap">
-  <nav class="tabs" role="tablist">
-    <button class="tab" data-tab="chats" aria-selected="true">Chats</button>
-    <button class="tab" data-tab="keys">Providers &amp; keys</button>
-    <button class="tab" data-tab="vault">Vault</button>
-    <button class="tab" data-tab="tui">Remote TUI</button>
+  <nav class="tabs" role="tablist" aria-label="App sections">
+    <button class="tab" id="tab-btn-chats" role="tab" aria-controls="tab-chats" aria-selected="true" data-tab="chats">Chats</button>
+    <button class="tab" id="tab-btn-keys" role="tab" aria-controls="tab-keys" aria-selected="false" data-tab="keys">Providers &amp; keys</button>
+    <button class="tab" id="tab-btn-vault" role="tab" aria-controls="tab-vault" aria-selected="false" data-tab="vault">Vault</button>
+    <button class="tab" id="tab-btn-tui" role="tab" aria-controls="tab-tui" aria-selected="false" data-tab="tui">Remote TUI</button>
   </nav>
   <p id="notice" class="error" role="alert"></p>
 
-  <section id="tab-chats" class="panel chat-shell">
-    <aside class="sidebar">
+  <section id="tab-chats" class="panel chat-shell" role="tabpanel" aria-labelledby="tab-btn-chats">
+    <aside class="sidebar" aria-label="Chats">
       <div class="sidebar-head"><span>Chats</span><button class="btn ghost small" id="new-chat">New chat</button></div>
       <div id="chats" class="chat-list"></div>
     </aside>
     <div class="conversation">
       <header class="conversation-head">
-        <div><h2 id="chat-title">Pick a chat</h2><p id="chat-meta" class="meta"></p></div>
-        <div class="row"><button class="btn ghost" id="share" hidden>Share</button><a class="btn ghost" id="export" hidden>Export</a></div>
+        <div><h2 id="chat-title">Chats</h2><p id="chat-meta" class="meta"></p></div>
+        <div class="row"><button class="btn ghost small" id="share" hidden>Share</button><a class="btn ghost small" id="export" hidden>Export</a></div>
       </header>
       <div id="thread" class="thread">
+        <div id="empty" class="empty">
+          <div class="empty-inner">
+            <span class="empty-mark" aria-hidden="true">▌</span>
+            <h2>No chat open</h2>
+            <p>Pick a conversation, or start a new one.</p>
+          </div>
+        </div>
         <div id="messages" class="messages"></div>
         <div id="live" class="live" hidden>
           <div class="live-head"><span class="pulse"></span><span>Working</span></div>
@@ -53,32 +60,52 @@
     </div>
   </section>
 
-  <section id="tab-keys" class="panel" hidden>
+  <section id="tab-keys" class="panel" role="tabpanel" aria-labelledby="tab-btn-keys" hidden>
     <div class="card">
-      <h2>Providers and keys</h2>
-      <p class="meta">Saved keys live in the APEX vault on this computer and are never shown here. Local providers need no key.</p>
-      <div id="providers"></div>
-      <div class="row"><button class="btn" id="discover">Discover models</button><button class="btn ghost" id="check">Check endpoints</button><span class="meta">Calls each configured provider's model list; no inference.</span></div>
+      <div class="card-head">
+        <div>
+          <h2>Providers and keys</h2>
+          <p class="meta">Saved keys live in the APEX vault on this computer and are never shown here. Local providers need no key.</p>
+        </div>
+        <div class="row">
+          <button class="btn small" id="discover">Discover models</button>
+          <button class="btn ghost small" id="check">Check endpoints</button>
+        </div>
+      </div>
+      <p class="meta card-note">Checking calls each configured provider's model list; no inference.</p>
       <div id="checks" class="models"></div>
+      <div id="providers"></div>
       <div id="models" class="models"></div>
     </div>
   </section>
 
-  <section id="tab-vault" class="panel" hidden>
+  <section id="tab-vault" class="panel" role="tabpanel" aria-labelledby="tab-btn-vault" hidden>
     <div class="card">
-      <div class="row spread"><h2>Vault</h2><div class="row"><a class="btn ghost" id="vault-export" hidden>Export JSON</a><label class="btn ghost">Import JSON<input id="vault-import" type="file" accept="application/json" hidden></label></div></div>
-      <div class="row"><label>Project<select id="vault-project"></select></label></div>
-      <div class="split">
+      <div class="card-head">
+        <div>
+          <h2>Vault</h2>
+          <p class="meta">Notes live in the project's vault folder on this computer.</p>
+        </div>
+        <div class="row"><a class="btn ghost small" id="vault-export" hidden>Export JSON</a><label class="btn ghost small">Import JSON<input id="vault-import" class="visually-hidden" type="file" accept="application/json"></label></div>
+      </div>
+      <div id="vault-project-row" class="row vault-project" hidden><label>Project<select id="vault-project"></select></label></div>
+      <p id="vault-empty" class="vault-empty">No project has a vault yet. Run <code>/vault</code> in the terminal to create one.</p>
+      <div id="vault-split" class="split" hidden>
         <aside class="list" id="vault-files"></aside>
-        <div><h2 id="vault-title" class="meta">Choose a note</h2><pre id="vault-body"></pre></div>
+        <div class="vault-read"><h2 id="vault-title">Choose a note</h2><pre id="vault-body"></pre></div>
       </div>
     </div>
   </section>
 
-  <section id="tab-tui" class="panel" hidden>
+  <section id="tab-tui" class="panel" role="tabpanel" aria-labelledby="tab-btn-tui" hidden>
     <div class="card">
-      <div class="row spread"><h2>Remote TUI</h2><div class="row"><button class="btn" id="tui-open">Open live TUI</button><button class="btn ghost" id="tui-stop" hidden>Stop</button></div></div>
-      <p class="meta">Read-only live view of the real terminal. It starts a new terminal session, not the selected chat. Input stays in the terminal unless you start the cockpit with control enabled.</p>
+      <div class="card-head">
+        <div>
+          <h2>Remote TUI</h2>
+          <p class="meta">Read-only live view of the real terminal. It starts a new terminal session, not the selected chat. Input stays in the terminal unless you start the cockpit with control enabled.</p>
+        </div>
+        <div class="row"><button class="btn" id="tui-open">Open live TUI</button><button class="btn ghost small" id="tui-stop" hidden>Stop</button></div>
+      </div>
       <iframe id="tui" title="APEX terminal" hidden></iframe>
     </div>
   </section>

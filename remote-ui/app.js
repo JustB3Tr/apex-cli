@@ -74,7 +74,7 @@ function render(value){
 function refresh(){
  if(refreshing)return refreshing;clearTimeout(timer);
  refreshing=(async()=>{try{render(await api('state'));if(failures)error('');failures=0;}catch(e){
-  error(e);failures++;byId('connection').textContent=e.status===401?'Device expired or unpaired. Obtain a new pairing code.':'Connection interrupted. Retrying state lookup only; submissions are never replayed.';
+  failures++;if(state){error(e);byId('connection').textContent=e.status===401?'Device expired or unpaired. Obtain a new pairing code.':'Connection interrupted. Retrying state lookup only; submissions are never replayed.';}
   if(e.status===401||e.status===403){stopped=true;pair.hidden=false;}byId('send').disabled=true;
  }finally{refreshing=null;if(!stopped)timer=setTimeout(refresh,failures?Math.min(30000,1500*2**Math.min(failures,5)):1500);}})();return refreshing;
 }
