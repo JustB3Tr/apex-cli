@@ -20,6 +20,19 @@ The portal lists non-empty chats created in the CLI. In another terminal at the 
 
 Each portal account sees only its own chats. The owner's chats are the ones made in the terminal, and a guest starts its own conversation with **New chat**; a guest can read, post into or export its own chats, never another account's. The owner keeps sight of every chat on their own portal.
 
+## Chat app
+
+The chat app is the same portal rendered for conversation, not a separate service. It answers on the chat host: `chat.<your host>` when the portal is published behind TLS on `<your host>`, and `http://127.0.0.1:8800/chat` on this computer, because `chat.127.0.0.1` does not resolve. The landing page at `/` links to it.
+
+Two tabs decide what the agent may do in that conversation. The choice is remembered per chat, and a new chat starts in Chat.
+
+| Tab | Can | Cannot |
+| --- | --- | --- |
+| **Chat** | read and search project files and vault notes, run commands you approve | edit files, or use any tool that writes |
+| **Agent** | edit files, run commands, use the worktree and sandbox tools | nothing extra is granted: approvals, path limits and spend caps still apply |
+
+Both tabs run in the same APEX home with the same accounts and the same saved keys. Chat is not a sandbox and Agent is not unrestricted: each turn still passes the runtime's permission prompts and budget checks.
+
 ## Sign-in
 
 - **Email or phone + password** works immediately. Accounts are stored in `<home>/portal.json` with scrypt-derived credentials.

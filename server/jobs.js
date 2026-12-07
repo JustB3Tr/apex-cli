@@ -10,7 +10,7 @@ export function jobs(store){
   // Funded or shared jobs may start unpriced, but the first unquoted paid response
  // has no ceiling to check: a provider that omits usage.cost would otherwise be free.
  async create({projectId,sessionId,goal,model,maxUSD=1,mode='plan',allowUnpriced=false,...rest}){
-   if(!['plan','build'].includes(mode))throw Error('Mode must be plan or build');if(maxUSD!==null&&(!Number.isFinite(maxUSD)||maxUSD<0||maxUSD>1000))throw Error('Job budget must be finite, between 0 and 1000 USD');await store.getProject(projectId);
+   if(!['chat','plan','build'].includes(mode))throw Error('Mode must be chat, plan or build');if(maxUSD!==null&&(!Number.isFinite(maxUSD)||maxUSD<0||maxUSD>1000))throw Error('Job budget must be finite, between 0 and 1000 USD');await store.getProject(projectId);
    return store.saveRecord('jobs',{...rest,id:randomUUID(),projectId,sessionId,goal:String(goal||'Task').slice(0,100000),model,maxUSD,mode,allowUnpriced:allowUnpriced===true||rest.allowUnpriced===true,status:'queued',createdAt:at()});
   },
   async reserve(jobId,{id=randomUUID(),amount,model,agentId,local=false}){

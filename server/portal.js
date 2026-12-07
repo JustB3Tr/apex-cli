@@ -38,6 +38,23 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ 
 const json = (res, status, value) => { const body = JSON.stringify(value); res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(body); };
 const fail = (res, status, message) => json(res, status, { error: message });
 
+// The Host header picks which surface to render; it is never used to build a
+// redirect or a fetched URL. Returns the host without its port, lowercased, and
+// tolerates bracketed IPv6 literals and a missing header.
+function requestHost(req) {
+  const raw = String(req.headers.host || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('[')) { const end = raw.indexOf(']'); return end > 1 ? raw.slice(1, end).toLowerCase() : ''; }
+  const colon = raw.indexOf(':');
+  return (colon >= 0 && colon === raw.lastIndexOf(':') ? raw.slice(0, colon) : raw).toLowerCase();
+}
+const isChatHost = (host) => host.startsWith('chat.');
+const isLoopbackHost = (host) => ['127.0.0.1', 'localhost', '::1'].includes(host);
+// A name can take a `chat.` subdomain; an address cannot. Anything that is an IP
+// literal keeps the single-origin path so the link never points at a host that
+// cannot resolve.
+const isIpLiteral = (host) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':');
+
 // A chat belongs to the portal account that started it. Chats made in the
 // terminal belong to the portal owner. No account can read, post into or
 // export another account's chats.
@@ -358,25 +375,44 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
 
   const securityHeaders = { 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src http://127.0.0.1:* http://localhost:*; connect-src 'self'" };
 
+  // The chat document carries no auth gate; it shows its own sign-in form. A
+  // build without it answers 503 rather than taking the portal down.
+  const serveChatApp = async (res) => {
+    let html;
+    try { html = await readFile(baseAsset('chat.html'), 'utf8'); }
+    catch { return fail(res, 503, 'The chat app is not included in this build. Use the owner console at /app.'); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...securityHeaders }); res.end(html);
+  };
+
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      // The request target alone decides the route. Parsing it against the Host
+      // header broke the chat host outright: the WHATWG parser rejects a name whose
+      // last label is numeric, so chat.127.0.0.1 was not a usable base.
+      const target = String(req.url || '/');
+      const url = new URL(target.startsWith('/') || /^[a-z]+:\/\//i.test(target) ? target : '/' + target, 'http://portal.local');
       const method = req.method || 'GET';
       const origin = `http://${req.headers.host || `127.0.0.1:${port}`}`;
 
-      if (url.pathname === '/style.css' || url.pathname === '/app.js' || url.pathname === '/landing.js' || url.pathname === '/favicon.svg') {
+      if (url.pathname === '/style.css' || url.pathname === '/app.js' || url.pathname === '/landing.js' || url.pathname === '/chat.js' || url.pathname === '/chat.css' || url.pathname === '/favicon.svg') {
         const name = url.pathname.slice(1), type = name.endsWith('.css') ? 'text/css' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript';
         res.writeHead(200, { 'content-type': type + (type === 'image/svg+xml' ? '' : '; charset=utf-8'), 'cache-control': name.endsWith('.svg') ? 'max-age=3600' : 'no-cache', ...securityHeaders }); res.end(await readFile(baseAsset(name))); return;
       }
       if (url.pathname === '/favicon.ico') { res.writeHead(204, securityHeaders); res.end(); return; }
-      if (method === 'GET' && url.pathname === '/') {
+      if (method === 'GET' && (url.pathname === '/' || url.pathname === '/chat')) {
+        const hostName = requestHost(req) || '127.0.0.1';
+        // /chat is the loopback fallback because chat.127.0.0.1 does not resolve.
+        if (url.pathname === '/chat' || isChatHost(hostName)) return serveChatApp(res);
         const rows = await providerRows(store, home), liveSettings = await store.readSettings();
         const known = [...new Set([...Object.keys(liveSettings.modelPrices || {}), ...Object.keys(liveSettings.modelMetadata || {})])].slice(0, 12);
+        const loopback = isLoopbackHost(hostName) || isIpLiteral(hostName);
         const html = (await readFile(baseAsset('landing.html'), 'utf8'))
           .replace('{{PROVIDERS}}', providerCards(rows))
           .replace('{{PROVIDER_COUNT}}', String(rows.length))
           .replace('{{MODELS}}', known.length ? known.map((m) => `<code>${escapeHtml(modelText(m, liveSettings.defaultEffort))}</code>`).join(' ') : '<span class="meta">Connect a provider to discover models.</span>')
           .replace('{{AUTH}}', authButtons(oauth))
+          .replace('{{CHAT_ORIGIN}}', escapeHtml(loopback ? '/chat' : 'https://chat.' + hostName))
+          .replace('{{CHAT_HOST}}', escapeHtml(loopback ? hostName : 'chat.' + hostName))
           .replaceAll('{{REPO}}', REPO)
           .replace('{{MODEL}}', escapeHtml(modelText(liveSettings.defaultModel, liveSettings.defaultEffort)));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...securityHeaders }); res.end(html); return;
@@ -532,8 +568,12 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
         const id = url.pathname.split('/')[3], session = await store.getSession(id);
         if (!canSeeChat(auth.user, session)) return fail(res, 404, 'Chat not found');
         const settings = await store.readSettings();
-        const { message } = await body(req);
+        const { message, mode } = await body(req);
         if (typeof message !== 'string' || !message.trim() || message.length > 20_000) return fail(res, 400, 'Enter a message of 1-20000 characters');
+        // 'chat' is the read-only tab, 'agent' the full one; an empty or absent
+        // value keeps the owner's saved default. Nothing else may pass silently.
+        if (mode !== undefined && mode !== null && !['', 'chat', 'agent'].includes(mode)) return fail(res, 400, 'Mode must be chat or agent');
+        const runtimeMode = mode === 'chat' ? 'chat' : mode === 'agent' ? 'build' : settings.defaultMode === 'plan' ? 'plan' : 'build';
         if (!settings.defaultModel) return fail(res, 400, 'Choose a model in the terminal first');
         const turnId = randomUUID(), controller = new AbortController();
         const turn = { id: turnId, sessionId: id, controller, events: [], live: new Set(), done: false, runtime: null, startedAt: now() };
@@ -544,7 +584,7 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
           turn.runtime = runtime;
           runtime.chat({
             projectId: session.projectId, sessionId: id, message: message.trim(), model: settings.defaultModel,
-            mode: settings.defaultMode === 'plan' ? 'plan' : 'build', effort: settings.defaultEffort,
+            mode: runtimeMode, effort: settings.defaultEffort,
             contextPolicy: 'private', signal: controller.signal, turnLimit: Math.min(12, Number(settings.maxToolTurns) || 12),
           }).then((result) => {
             turn.done = true; turn.endedAt = now();

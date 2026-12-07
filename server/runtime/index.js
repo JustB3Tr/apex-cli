@@ -151,10 +151,15 @@ export function createRuntime({store,emit=()=>{},requestContextRecovery,preappro
  const repositoryReadTools=['read_range','search_text','find_files','code_symbols','project_conventions','project_instructions'];
  const groupTools=['ask_user','read_file','list_files',...repositoryReadTools,'write_file','patch_file','run_shell','team_status'];
  const planTools=new Set(['team_read_file','ask_user','read_file','list_files',...repositoryReadTools,'vault_search','vault_read','project_map_query','team_status','mcp_servers','peer_inbox','skill_list','skill_read','skill_resource']);
+ // Chat is the plan set plus an approved shell. Advertisement and execution
+ // share this one predicate so a mode can never offer a tool it then refuses.
+ const chatTools=new Set([...planTools,'run_shell']);
+ const modeAllows=(mode,name)=>mode==='plan'?planTools.has(name):mode==='chat'?chatTools.has(name):true;
+ const modeBlocked=mode=>mode==='chat'?'Chat mode blocks this action. Switch to Agent to make changes.':'Plan mode blocks this action. Switch to Build to make changes.';
  async function execute(name,args,{project,sessionId,agent,signal,model,mode,jobId,workflow,diagnostic,groupRestricted,teamReview}){
   if(groupRestricted&&!groupTools.includes(name))throw Error('Group agent cannot access private memory, integrations or publish peer messages through tools');
   if(diagnostic&&!['read_file','list_files'].includes(name))throw Error('Diagnostic isolation blocks this tool');
-  if(mode==='plan'&&!planTools.has(name))throw Error('Plan mode blocks this action. Switch to Build to make changes.');
+  if(!modeAllows(mode,name))throw Error(modeBlocked(mode));
   if(project.contextMode==='shared'&&['read_file','read_range','list_files'].includes(name)&&(privatePath(args.path||'.')||privatePath(path.relative(project.path,await scopedPath(project.path,args.path||'.')))))throw Error('Shared-only context excludes private paths');
   if(name==='ask_user')return humanAttention.ask({projectId:project.id,sessionId,jobId,question:args.question,context:args.context||'',sourceRoot:project.path,visibility:project.contextMode==='shared'?'shared':'private',execution:{model,mode,groupRestricted,contextPolicy:project.contextMode||'private',agent:agent?{id:agent.id,name:agent.name,role:agent.role,scope:agent.scope}:null}});
   if(name==='team_read_file'){if(!teamReview)throw Error('No active team review');return readTeamSource(project.path,teamReview.agents,args);}
@@ -196,7 +201,7 @@ export function createRuntime({store,emit=()=>{},requestContextRecovery,preappro
   throw Error('Unknown tool');
  }
  async function chat({projectId,sessionId,message,model,agentId,agent:givenAgent,team,mode='build',jobId,workingPath,sharedContext,contextPolicy,recoveryChoice,diagnostic=false,groupRestricted=false,takeSteering,workflow,effort:requestedEffort,signal:externalSignal,teamReview,turnLimit}={}){
-  if(!['plan','build'].includes(mode))throw Error('Mode must be plan or build');
+  if(!['chat','plan','build'].includes(mode))throw Error('Mode must be chat, plan or build');
   if(typeof diagnostic!=='boolean')throw Error('Invalid diagnostic isolation');
   if(recoveryChoice!==undefined&&!['recent','reread','vault'].includes(recoveryChoice))throw Error('Invalid context recovery choice');
   const key=sessionId+':'+(agentId||'main');if(active.has(key))throw Error('This conversation turn is already running');
@@ -243,7 +248,7 @@ export function createRuntime({store,emit=()=>{},requestContextRecovery,preappro
     if(controller.signal.aborted)throw Error('Cancelled');
     await consumeSteering();
     const currentSettings=await store.readSettings(),available=await listModels(provider,{refresh:currentSettings.freeAccess?.enabled===true});let pricing=available.find(m=>m.id===model);const freeRates=freeAccess({settings:currentSettings,model,configuration,pricing});if(freeRates)pricing={...pricing,...freeRates};const connection=resolveProvider(configuration,pricing),replayKey=provider+'|'+connection.baseURL+'|'+modelName;
-    await mcp.sync();const advertised=tools(agent,projectId,teamReview).filter(t=>!finalizing).filter(t=>!teamReview||['team_read_file','team_status'].includes(t.function.name)).filter(t=>!groupRestricted||groupTools.includes(t.function.name)).filter(t=>!diagnostic||['read_file','list_files'].includes(t.function.name)).filter(t=>vault||t.function.name!=='vault_note').filter(t=>skillIndex.length||!t.function.name.startsWith('skill_')).filter(t=>project.roomId||!t.function.name.startsWith('peer_')).filter(t=>mode!=='plan'||planTools.has(t.function.name));
+    await mcp.sync();const advertised=tools(agent,projectId,teamReview).filter(t=>!finalizing).filter(t=>!teamReview||['team_read_file','team_status'].includes(t.function.name)).filter(t=>!groupRestricted||groupTools.includes(t.function.name)).filter(t=>!diagnostic||['read_file','list_files'].includes(t.function.name)).filter(t=>vault||t.function.name!=='vault_note').filter(t=>skillIndex.length||!t.function.name.startsWith('skill_')).filter(t=>project.roomId||!t.function.name.startsWith('peer_')).filter(t=>modeAllows(mode,t.function.name));
     const effort=effortControl({effort:requestedEffort||currentSettings.defaultEffort||'auto',provider,configuration:connection,pricing});
     const declaredContext=pricing?.contextLength??currentSettings.modelMetadata?.[model]?.contextLength,contextLimit=typeof declaredContext==='number'&&Number.isFinite(declaredContext)&&declaredContext>0?declaredContext:null;
     const compactAtTokens=contextLimit?Math.floor(contextLimit*.8):null;

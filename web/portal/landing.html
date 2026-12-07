@@ -4,116 +4,223 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>APEX — a coding agent on your computer</title>
+<meta name="theme-color" content="#0a0b0c">
+<title>APEX — a local coding agent that leaves receipts</title>
+<meta name="description" content="APEX runs a coding agent on your computer against your project: approved commands, a run ledger of exit codes, and a two-tab chat app.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
+<noscript><style>.landing .reveal{opacity:1;transform:none}</style></noscript>
 </head>
 <body class="landing">
-<header class="top">
-  <a class="brand" href="/"><span class="logo">APEX</span><span class="meta">local coding agent</span></a>
-  <nav class="actions">
-    <a class="navlink" href="#setup">Setup</a>
-    <a class="navlink" href="#providers">Providers</a>
-    <a class="navlink" href="#signin">Sign in</a>
-    <a class="btn ghost" href="{{REPO}}" target="_blank" rel="noreferrer">GitHub</a>
-    <a class="btn" href="/app">Open the app</a>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <a class="wordmark" href="/" aria-label="APEX home">
+    <span class="mark" aria-hidden="true"><span class="caret"></span></span>
+    <span class="word">APEX</span>
+  </a>
+  <button class="nav-menu-btn" id="nav-menu" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <nav class="nav-links" id="nav-links" aria-label="Sections">
+    <a href="{{CHAT_ORIGIN}}">Chat</a>
+    <a href="#tabs">Agent</a>
+    <a href="#providers">Providers</a>
+    <a href="#setup">Setup</a>
+    <a class="nav-signin" href="#signin">Sign in</a>
   </nav>
+  <a class="btn" href="{{CHAT_ORIGIN}}">Open chat</a>
 </header>
 
-<main class="wrap">
-  <section class="hero">
+<main id="main">
+<div class="wrap">
+  <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="eyebrow">Terminal agent · approvals · local vault</p>
-      <h1>An agent that shows<br>its work.</h1>
-      <p class="lead">APEX runs commands, edits files and returns the evidence for each step. You approve the tools it may use, and this browser companion reads the same local state your terminal writes.</p>
-      <div class="row hero-actions">
-        <a class="btn" href="#setup">Set it up</a>
-        <a class="btn ghost" href="#signin">Sign in</a>
+      <h1 id="hero-title">A coding agent<br>with receipts</h1>
+      <p class="lead">APEX runs on your computer against your project, and records what it did: the command, the exit code, the files it touched. Chat answers questions; Agent makes the edits.</p>
+      <div class="hero-actions">
+        <a class="btn" href="{{CHAT_ORIGIN}}">Open chat</a>
+        <a class="btn ghost" href="#setup">Set it up</a>
       </div>
-      <p class="fine">Saved provider keys use local OS-backed storage. Hosted model requests send prompts and may include project or vault excerpts and tool results.</p>
     </div>
-    <figure class="cockpit" role="img" aria-label="Preview of the terminal: a request, an approval for the test command, then the edits and checks that followed">
-      <div class="cockpit-bar">
-        <span class="cockpit-title">apex</span>
-        <span class="cockpit-path">~/projects/apex-cli</span>
-        <span class="cockpit-mode">build</span>
-      </div>
-      <div class="cockpit-body">
-        <p class="term-you"><span class="term-role">You</span>Fix the failing MCP test and run the suite</p>
-        <div class="term-approval">
-          <p class="term-question">Allow <code>run_shell</code>? <span class="term-command">npm test</span></p>
-          <div class="term-actions"><span class="term-btn primary">Allow</span><span class="term-btn">Deny</span></div>
+
+    <figure class="preview" aria-labelledby="preview-caption">
+      <figcaption class="visually-hidden" id="preview-caption">Preview of the APEX chat app: a Chat tab with a question and an answer, and an Agent tab where a tool approval becomes a receipt ledger</figcaption>
+      <div class="preview-rail" aria-hidden="true">
+        <div class="rail-brand">
+          <span class="mark"><span class="caret"></span></span>
+          <span class="rail-word">APEX</span>
         </div>
-        <ol class="term-steps">
-          <li><span class="term-mark" aria-hidden="true">✓</span><span>Ran <code>npm test</code> · checks passed</span></li>
-          <li><span class="term-mark" aria-hidden="true">✓</span><span>Edited 2 files · <span class="plus">+18</span> <span class="minus">−6</span></span></li>
-          <li><span class="term-mark" aria-hidden="true">✓</span><span>Recorded the receipt in the transcript</span></li>
-        </ol>
-        <p class="term-foot"><span>build</span><span>plan before run</span><span>keys local</span></p>
+        <div class="rail-new">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+          <span>New chat</span>
+        </div>
+        <div class="rail-list">
+          <div class="rail-row is-on">Portal tabs</div>
+          <div class="rail-row">Vault import</div>
+        </div>
+        <div class="rail-foot">owner@localhost</div>
+      </div>
+
+      <div class="preview-main">
+        <div class="preview-bar">
+          <span class="preview-title">Portal tabs</span>
+          <span class="preview-model">ollama/qwen3:8b · auto</span>
+        </div>
+
+        <div class="preview-thread">
+          <div id="demo-panel-chat" role="tabpanel" aria-labelledby="demo-tab-chat">
+            <p class="bubble">Where does the portal serve the chat app?</p>
+            <div class="demo-answer">
+              <p>The apex host serves this page at <code>/</code>. The chat app answers at <code>/chat</code> on loopback, and on the <code>chat.</code> host when the portal has a real domain.</p>
+              <p class="activity">searched 6 files · read server/portal.js</p>
+            </div>
+          </div>
+
+          <div id="demo-panel-agent" role="tabpanel" aria-labelledby="demo-tab-agent" hidden>
+            <p class="bubble">Fix the failing portal test, then run the suite</p>
+            <div class="approval">
+              <div class="approval-head"><code class="approval-tool">run_shell</code><span class="approval-note">needs your approval</span></div>
+              <pre>npm test</pre>
+              <div class="approval-actions"><span class="demo-btn">Allow</span><span class="demo-btn ghost">Deny</span></div>
+            </div>
+            <div class="ledger">
+              <div class="receipt"><span class="receipt-tool">run_shell</span><span class="receipt-arg">npm test</span><span class="receipt-exit">exit 0</span><span class="receipt-dur">18.4s</span></div>
+              <div class="receipt"><span class="receipt-tool">patch_file</span><span class="receipt-arg">test/portal.test.js</span><span class="receipt-exit"></span><span class="receipt-dur">0.2s</span></div>
+              <div class="receipt"><span class="receipt-tool">run_shell</span><span class="receipt-arg">node --check web/portal/landing.js</span><span class="receipt-exit">exit 0</span><span class="receipt-dur">0.1s</span></div>
+            </div>
+            <p class="verify">2 files changed · 3 tool calls</p>
+          </div>
+        </div>
+
+        <div class="preview-dock">
+          <div class="segmented" role="tablist" aria-label="Capability">
+            <button class="segment" id="demo-tab-chat" type="button" role="tab" aria-selected="true" aria-controls="demo-panel-chat" data-demo-tab="chat">Chat</button>
+            <button class="segment" id="demo-tab-agent" type="button" role="tab" aria-selected="false" aria-controls="demo-panel-agent" data-demo-tab="agent" tabindex="-1">Agent</button>
+          </div>
+          <p class="hint" id="demo-hint">Answers from your project. Search and approved commands, no file edits.</p>
+          <div class="preview-composer" aria-hidden="true">
+            <span class="preview-placeholder">Message APEX</span>
+            <span class="preview-send">Send<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>
+          </div>
+        </div>
       </div>
     </figure>
   </section>
 
-  <dl class="spec">
-    <div><dt>Where it runs</dt><dd>Your computer, bound to loopback</dd></div>
-    <div><dt>Keys</dt><dd>OS-backed storage, never rendered</dd></div>
-    <div><dt>Tools</dt><dd>Approved per call, with arguments</dd></div>
-    <div><dt>Notes</dt><dd>Plain Markdown, Obsidian-compatible</dd></div>
-  </dl>
-
-  <section id="setup" class="block setup">
-    <div class="section-head">
-      <h2>Set up in four steps</h2>
-      <p class="meta">The npm package is CLI-only and does not include the web portal. Run it from a source checkout on your computer.</p>
+  <section class="block" id="tabs" aria-labelledby="tabs-title">
+    <div class="section-head reveal">
+      <h2 id="tabs-title">Two tabs</h2>
+      <p class="meta">One composer, two capability sets. The switch sits above it and applies to the next message; the helper line under the switch says which set is active.</p>
     </div>
-    <ol class="steps">
-      <li>
-        <strong>Install Node.js 22+ and Git.</strong>
-        <span>Both are required to run the CLI from source.</span>
+    <div class="modes reveal">
+      <div class="mode">
+        <div class="mode-head">
+          <h3>Chat</h3>
+          <span class="mode-tools">read · search · run_shell</span>
+        </div>
+        <p class="mode-lede">Answers from your project. Search and approved commands, no file edits.</p>
+        <ul class="mode-list">
+          <li>Answers from the files already in this project</li>
+          <li>Searches code, and vault notes when a vault is configured</li>
+          <li>Runs the shell commands you approve</li>
+          <li>Cannot edit files; it asks you to switch to Agent</li>
+        </ul>
+      </div>
+      <div class="mode">
+        <div class="mode-head">
+          <h3>Agent</h3>
+          <span class="mode-tools">read · write · patch · shell</span>
+        </div>
+        <p class="mode-lede">Full work. Edits files, runs commands, keeps the receipts.</p>
+        <ul class="mode-list">
+          <li>Edits files inside the project root, with approval</li>
+          <li>Runs shell commands; the host shell is not OS-confined</li>
+          <li>Keeps a receipt for each tool: command, exit code, duration</li>
+          <li>Can run shell in a Docker copy that cannot touch host files</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+</main>
+
+<section class="band" id="ledger" aria-labelledby="ledger-title">
+  <div class="band-inner reveal">
+    <div class="band-head">
+      <h2 class="band-kicker" id="ledger-title">Run ledger</h2>
+      <span class="band-note">example run</span>
+    </div>
+    <table class="run-table">
+      <caption class="visually-hidden">Example run ledger: tool, command or file, exit code, and duration</caption>
+      <thead>
+        <tr><th scope="col">Tool</th><th scope="col">Command or file</th><th scope="col" class="exit">Exit</th><th scope="col" class="time">Time</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>read_file</td><td>web/portal/chat.html</td><td class="exit"></td><td class="time">0.03s</td></tr>
+        <tr><td>patch_file</td><td>web/portal/landing.html, web/portal/style.css</td><td class="exit"></td><td class="time">0.2s</td></tr>
+        <tr><td>run_shell</td><td>node --check web/portal/landing.js</td><td class="exit">exit 0</td><td class="time">0.1s</td></tr>
+        <tr><td>run_shell</td><td>npm test</td><td class="exit">exit 0</td><td class="time">18.4s</td></tr>
+        <tr><td>run_shell</td><td>node bin/apex.js portal --port 8899</td><td class="exit">exit 0</td><td class="time">0.6s</td></tr>
+      </tbody>
+    </table>
+    <p class="run-foot"><span>5 tool calls</span><span>2 files changed</span><span>3 commands, 3 exit codes</span></p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section class="block" id="providers" aria-labelledby="providers-title">
+    <div class="section-head reveal">
+      <h2 id="providers-title">Providers built in <span class="count">{{PROVIDER_COUNT}}</span></h2>
+      <p class="meta">Keys are optional until you pick a hosted model. Local providers need no key. This index is read from this APEX home, not from a static list.</p>
+    </div>
+    <ul class="providers reveal">{{PROVIDERS}}</ul>
+    <div class="model-line reveal">
+      <span class="kicker">Known models</span>
+      <span class="models">{{MODELS}}</span>
+    </div>
+    <p class="default-model"><span class="kicker">Default model</span><code>{{MODEL}}</code></p>
+  </section>
+
+  <section class="block" id="setup" aria-labelledby="setup-title">
+    <div class="section-head reveal">
+      <h2 id="setup-title">Set up in four steps</h2>
+      <p class="meta">The npm package is CLI-only and does not include the web portal. Run the portal from a source checkout on this computer.</p>
+    </div>
+    <ol class="setup reveal">
+      <li class="setup-step">
+        <strong>Install Node.js 22+ and Git</strong>
+        <p>Both are required to run the CLI from source.</p>
       </li>
-      <li>
-        <strong>Clone and install the source checkout.</strong>
-        <code>git clone {{REPO}}.git</code>
-        <code>cd apex-cli</code>
-        <code>npm install</code>
+      <li class="setup-step">
+        <strong>Clone and install the source checkout</strong>
+        <code class="cmd">git clone {{REPO}}.git</code>
+        <code class="cmd">cd apex-cli</code>
+        <code class="cmd">npm install</code>
       </li>
-      <li>
-        <strong>Start the portal from the checkout.</strong>
-        <code>node bin/apex.js portal --port 8800</code>
-        <span class="meta">Leave this terminal running. The server binds to loopback only.</span>
+      <li class="setup-step">
+        <strong>Start the portal from the checkout</strong>
+        <code class="cmd">node bin/apex.js portal --port 8800</code>
+        <p>Leave this terminal running. The server binds to loopback only.</p>
       </li>
-      <li>
-        <strong>Open the portal on this computer.</strong>
-        <a href="http://127.0.0.1:8800/">http://127.0.0.1:8800/</a>
-        <span class="meta">Create an account or sign in.</span>
+      <li class="setup-step">
+        <strong>Open the portal on this computer</strong>
+        <a class="step-link" href="http://127.0.0.1:8800/">http://127.0.0.1:8800/</a>
+        <p>The portal serves the chat app at <code>/chat</code>; this install reports the chat host as <code>{{CHAT_HOST}}</code>. Create the first account there; it becomes the owner.</p>
       </li>
     </ol>
-    <p class="note">For chats, open another terminal in the checkout and run <code>node bin/apex.js "path/to/your/project"</code> with your project path. Choose a model and send a message in the CLI; the portal lists saved, non-empty chats from the same APEX home. Refresh the app to see new chats.</p>
+    <p class="setup-note">For chats, open another terminal in the checkout and run <code>node bin/apex.js "path/to/your/project"</code> with your project path. Choose a model and send a message in the CLI; the portal lists saved, non-empty chats from the same APEX home. Refresh the app to see new chats.</p>
   </section>
 
-  <section id="providers" class="block">
-    <div class="section-head">
-      <h2>Providers built in <span class="count">{{PROVIDER_COUNT}}</span></h2>
-      <p class="meta">Keys are optional until you pick a hosted model. Local providers need no key.</p>
-    </div>
-    <ul class="providers">{{PROVIDERS}}</ul>
-  </section>
-
-  <section class="block">
-    <div class="section-head">
-      <h2>Known models</h2>
-      <p class="meta">Models with a saved price or metadata entry, so cost estimates have a source.</p>
-    </div>
-    <div class="models">{{MODELS}}</div>
-  </section>
-
-  <section id="signin" class="block signin">
-    <div class="signin-copy">
-      <h2>Sign in</h2>
+  <section class="block signin" id="signin" aria-labelledby="signin-title">
+    <div class="signin-copy reveal">
+      <h2 id="signin-title">Sign in</h2>
       <p class="meta">Accounts are local to this APEX home; phone accounts do not send SMS. Use the email or phone and password you set here.</p>
       <p class="meta">GitHub, Google, Apple and SSO sign-in appear here when OAuth is configured.</p>
+      <p class="privacy-kicker">Storage and requests</p>
+      <p class="privacy">Saved provider keys use local OS-backed storage. Hosted model requests send prompts and may include project or vault excerpts and tool results.</p>
     </div>
-    <div class="signin-form">
+    <div class="signin-form reveal">
       <div class="authrow">{{AUTH}}</div>
       <form id="emailform" class="form">
         <label>Email or phone<input name="email" type="text" autocomplete="username" inputmode="email" required></label>
@@ -127,8 +234,28 @@
       <p id="autherror" class="error" role="alert"></p>
     </div>
   </section>
+</div>
 </main>
-<footer class="foot"><span>APEX</span><span>·</span><a href="{{REPO}}" target="_blank" rel="noreferrer">source, issues and stars</a><span>·</span><span>local-first by default</span></footer>
+
+<footer class="site-foot">
+  <div class="foot-inner">
+    <div class="foot-top">
+      <a class="wordmark" href="/" aria-label="APEX home">
+        <span class="mark" aria-hidden="true"><span class="caret"></span></span>
+        <span class="word">APEX</span>
+      </a>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="{{CHAT_ORIGIN}}">Chat</a>
+        <a href="#tabs">Agent</a>
+        <a href="#providers">Providers</a>
+        <a href="#setup">Setup</a>
+        <a href="#signin">Sign in</a>
+      </nav>
+      <a class="foot-repo" href="{{REPO}}" target="_blank" rel="noreferrer">{{REPO}}</a>
+    </div>
+    <p class="foot-note">APEX is a local-first tool. The portal binds to loopback and reads the same APEX home as the CLI.</p>
+  </div>
+</footer>
 <script src="/landing.js"></script>
 </body>
 </html>
