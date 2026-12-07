@@ -69,15 +69,19 @@
         </div>
 
         <div class="preview-thread">
-          <div id="demo-panel-chat" role="tabpanel" aria-labelledby="demo-tab-chat">
+          <div id="demo-panel-chat" data-demo-panel="chat" role="tabpanel" aria-labelledby="demo-tab-chat">
             <p class="bubble">Where does the portal serve the chat app?</p>
             <div class="demo-answer">
               <p>The apex host serves this page at <code>/</code>. The chat app answers at <code>/chat</code> on loopback, and on the <code>chat.</code> host when the portal has a real domain.</p>
               <p class="activity">searched 6 files · read server/portal.js</p>
             </div>
+            <p class="bubble">And the owner console?</p>
+            <div class="demo-answer">
+              <p>At <code>/app</code>, same origin and the same sign-in. Providers, models, the vault and every saved chat are read from this APEX home.</p>
+            </div>
           </div>
 
-          <div id="demo-panel-agent" role="tabpanel" aria-labelledby="demo-tab-agent" hidden>
+          <div id="demo-panel-agent" data-demo-panel="agent" role="tabpanel" aria-labelledby="demo-tab-agent" hidden>
             <p class="bubble">Fix the failing portal test, then run the suite</p>
             <div class="approval">
               <div class="approval-head"><code class="approval-tool">run_shell</code><span class="approval-note">needs your approval</span></div>
@@ -143,7 +147,6 @@
     </div>
   </section>
 </div>
-</main>
 
 <section class="band" id="ledger" aria-labelledby="ledger-title">
   <div class="band-inner reveal">

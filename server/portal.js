@@ -411,8 +411,8 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
           .replace('{{PROVIDER_COUNT}}', String(rows.length))
           .replace('{{MODELS}}', known.length ? known.map((m) => `<code>${escapeHtml(modelText(m, liveSettings.defaultEffort))}</code>`).join(' ') : '<span class="meta">Connect a provider to discover models.</span>')
           .replace('{{AUTH}}', authButtons(oauth))
-          .replace('{{CHAT_ORIGIN}}', escapeHtml(loopback ? '/chat' : 'https://chat.' + hostName))
-          .replace('{{CHAT_HOST}}', escapeHtml(loopback ? hostName : 'chat.' + hostName))
+          .replaceAll('{{CHAT_ORIGIN}}', escapeHtml(loopback ? '/chat' : 'https://chat.' + hostName))
+          .replaceAll('{{CHAT_HOST}}', escapeHtml(loopback ? hostName : 'chat.' + hostName))
           .replaceAll('{{REPO}}', REPO)
           .replace('{{MODEL}}', escapeHtml(modelText(liveSettings.defaultModel, liveSettings.defaultEffort)));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...securityHeaders }); res.end(html); return;
