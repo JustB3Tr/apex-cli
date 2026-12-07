@@ -364,10 +364,11 @@ export async function createPortal({ store, home = store.home, host = '127.0.0.1
       const method = req.method || 'GET';
       const origin = `http://${req.headers.host || `127.0.0.1:${port}`}`;
 
-      if (url.pathname === '/style.css' || url.pathname === '/app.js' || url.pathname === '/landing.js') {
-        const name = url.pathname.slice(1), type = name.endsWith('.css') ? 'text/css' : 'text/javascript';
-        res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache', ...securityHeaders }); res.end(await readFile(baseAsset(name))); return;
+      if (url.pathname === '/style.css' || url.pathname === '/app.js' || url.pathname === '/landing.js' || url.pathname === '/favicon.svg') {
+        const name = url.pathname.slice(1), type = name.endsWith('.css') ? 'text/css' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript';
+        res.writeHead(200, { 'content-type': type + (type === 'image/svg+xml' ? '' : '; charset=utf-8'), 'cache-control': name.endsWith('.svg') ? 'max-age=3600' : 'no-cache', ...securityHeaders }); res.end(await readFile(baseAsset(name))); return;
       }
+      if (url.pathname === '/favicon.ico') { res.writeHead(204, securityHeaders); res.end(); return; }
       if (method === 'GET' && url.pathname === '/') {
         const rows = await providerRows(store, home), liveSettings = await store.readSettings();
         const known = [...new Set([...Object.keys(liveSettings.modelPrices || {}), ...Object.keys(liveSettings.modelMetadata || {})])].slice(0, 12);

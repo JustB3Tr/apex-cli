@@ -68,7 +68,7 @@ function render(value){
   const accepted=state.turns.find(t=>t.id===pending.id);
   if(accepted){const prior=pending;savePending(null);if(byId('text').value===prior.message)byId('text').value='';notice.textContent='Request '+prior.id+' acknowledged by host: '+accepted.status+'.';}
  }
- const encoded=JSON.stringify(state.messages);if(encoded!==lastMessages){lastMessages=encoded;const root=byId('messages');root.replaceChildren();for(const message of state.messages){if(!message.content)continue;const article=document.createElement('article'),role=document.createElement('b'),body=document.createElement('pre');role.textContent=message.role.toUpperCase();body.textContent=message.content;article.append(role,body);root.append(article);}root.scrollTop=root.scrollHeight;}
+ const encoded=JSON.stringify(state.messages);if(encoded!==lastMessages){lastMessages=encoded;const root=byId('messages');root.replaceChildren();for(const message of state.messages){if(!message.content)continue;const article=document.createElement('article'),role=document.createElement('b'),body=document.createElement('pre');role.textContent=message.role==='user'?'You':message.role==='assistant'?'APEX':message.role;body.textContent=message.content;article.append(role,body);root.append(article);}root.scrollTop=root.scrollHeight;}
  renderApprovals(state.approvals);renderDecisions(state.decisionInbox);renderAttention(state.attentionInbox);controls();
 }
 function refresh(){

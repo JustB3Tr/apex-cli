@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const notice = (text, bad = true) => { $('notice').textContent = text || ''; $('notice').className = bad ? 'error' : 'ok'; };
 let csrf = '', currentChat = null, lastChats = [], sessionInfo = null, turnSource = null, running = false;
+let providerCache = [], vaultCache = null;
 
 async function api(path, options = {}) {
   const headers = { ...(options.body ? { 'content-type': 'application/json' } : {}) };
@@ -25,22 +26,47 @@ function renderMarkdown(text) {
   return source.split(/\n{2,}/).map((block) => /^\s*<(h\d|ul|pre|blockquote)/.test(block) || /^\u0000\d+\u0000$/.test(block.trim()) ? block : '<p>' + block.replace(/\n/g, '<br>') + '</p>').join('').replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
 }
 
-const tabs = [...document.querySelectorAll('.tab')];
-tabs.forEach((tab) => tab.addEventListener('click', () => {
-  tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-  for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== 'tab-' + tab.dataset.tab;
-  if (tab.dataset.tab === 'vault') loadVaults().catch((e) => notice(e.message));
-}));
+const VIEWS = {
+  overview: ['Overview', 'Local workspace'],
+  chats: ['Chats', 'Conversations from this APEX home'],
+  keys: ['Providers and keys', 'Keys stay in this computer\u2019s storage'],
+  vault: ['Vault', 'Project notes on this computer'],
+  tui: ['Remote TUI', 'Read-only terminal view']
+};
+const rails = [...document.querySelectorAll('.rail-item')];
+let view = 'overview';
+function setView(next) {
+  if (!VIEWS[next]) return;
+  view = next;
+  rails.forEach((item) => item.setAttribute('aria-selected', String(item.dataset.view === next)));
+  for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== 'tab-' + next;
+  $('view-title').textContent = VIEWS[next][0];
+  $('view-sub').textContent = VIEWS[next][1];
+  document.body.dataset.view = next;
+  if (next === 'overview') renderOverview();
+  if (next === 'vault') loadVaults().catch((e) => notice(e.message));
+}
+rails.forEach((item) => item.addEventListener('click', () => setView(item.dataset.view)));
+document.querySelectorAll('[data-goto]').forEach((button) => button.addEventListener('click', () => setView(button.dataset.goto)));
+
+function setCount(id, value) {
+  const node = $(id); if (!node) return;
+  const text = value === null || value === undefined || value === 0 ? '' : String(value);
+  node.textContent = text; node.hidden = !text;
+}
 
 async function loadChats() {
   const { chats } = await api('/api/chats');
   lastChats = chats;
+  setCount('rail-chats', chats.length);
+  setCount('sidebar-count', chats.length);
   const root = $('chats'); root.replaceChildren();
+  renderOverview();
   if (!chats.length) { root.append(el('p', 'meta', 'No chats yet. Start one here, or send a message in the terminal.')); return; }
   for (const chat of chats) {
     const button = el('button', 'chat');
     button.dataset.id = chat.id;
-    button.append(el('strong', '', chat.title || 'Untitled'), el('span', 'meta', `${chat.project} · ${chat.messages} messages`));
+    button.append(el('strong', '', chat.title || 'Untitled'), el('span', 'meta', `${chat.project} · ${chat.messages} ${chat.messages === 1 ? 'message' : 'messages'}`));
     button.onclick = () => openChat(chat.id).catch((e) => notice(e.message));
     if (currentChat?.id === chat.id) button.classList.add('active');
     root.append(button);
@@ -52,7 +78,7 @@ async function openChat(id) {
   currentChat = { id, projectId: lastChats.find((c) => c.id === id)?.projectId };
   $('empty').hidden = true;
   $('chat-title').textContent = chat.title;
-  $('chat-meta').textContent = chat.project + ' · ' + chat.messages.length + ' messages';
+  $('chat-meta').textContent = chat.project + ' · ' + chat.messages.length + (chat.messages.length === 1 ? ' message' : ' messages');
   $('share').hidden = false; $('export').hidden = false;
   $('export').href = '/api/chats/' + encodeURIComponent(id) + '/export';
   $('composer').hidden = false;
@@ -194,22 +220,36 @@ $('invite').addEventListener('click', async () => {
 
 async function loadProviders() {
   const { providers } = await api('/api/providers');
+  providerCache = providers;
+  renderOverview();
+  const ready = providers.filter((provider) => provider.configured).length;
+  const local = providers.filter((provider) => provider.local).length;
+  $('provider-summary').textContent = providers.length
+    ? `${ready} ready · ${providers.length - ready} need a key · ${local} local · ${providers.length} in the catalog`
+    : 'The provider catalog is empty.';
   const root = $('providers'); root.replaceChildren();
   for (const provider of providers) {
-    const row = el('div', 'keyrow');
-    const left = el('div', 'grow');
-    left.append(el('strong', '', provider.name), el('span', 'meta', `${provider.local ? 'local' : provider.configured ? 'key ' + provider.source : 'key needed'} · ${provider.protocol}`));
-    row.append(left);
+    const row = el('div', 'provider-line');
+    const identity = el('div', 'provider-id');
+    identity.append(el('strong', '', provider.name));
+    if (provider.protocol && provider.protocol !== 'openai-compatible') identity.append(el('span', 'meta', provider.protocol));
+    const state = el('span', 'provider-status');
+    state.append(el('span', 'dot' + (provider.configured ? ' ready' : '')), el('span', '', provider.local ? 'local' : provider.configured ? provider.source : 'needs key'));
+    const actions = el('div', 'provider-actions');
     if (!provider.local && provider.keyEnv) {
-      const input = el('input'); input.type = 'password'; input.placeholder = provider.configured ? 'Replace key' : 'Paste key'; input.autocomplete = 'off';
-      const save = el('button', 'btn small', 'Save');
+      const input = el('input'); input.type = 'password'; input.placeholder = provider.configured ? 'Replace key' : 'Paste key'; input.autocomplete = 'off'; input.setAttribute('aria-label', provider.name + ' API key');
+      const save = el('button', 'btn ghost small', 'Save');
       save.onclick = async () => { try { await api('/api/keys', { method: 'POST', body: JSON.stringify({ provider: provider.id, key: input.value }) }); notice('Key saved for ' + provider.name + '.', false); input.value = ''; await loadProviders(); } catch (e) { notice(e.message); } };
-      const remove = el('button', 'btn ghost small', 'Remove');
-      remove.onclick = async () => { try { await api('/api/keys', { method: 'DELETE', body: JSON.stringify({ provider: provider.id }) }); notice('Saved key removed for ' + provider.name + '.', false); await loadProviders(); } catch (e) { notice(e.message); } };
-      row.append(input, save, remove);
-    } else if (!provider.keyEnv && !provider.local) {
-      left.append(el('span', 'meta', 'no API key supported here'));
+      actions.append(input, save);
+      if (provider.source === 'saved' || provider.source === 'environment') {
+        const remove = el('button', 'btn ghost small', 'Remove');
+        remove.onclick = async () => { try { await api('/api/keys', { method: 'DELETE', body: JSON.stringify({ provider: provider.id }) }); notice('Saved key removed for ' + provider.name + '.', false); await loadProviders(); } catch (e) { notice(e.message); } };
+        actions.append(remove);
+      }
+    } else {
+      actions.append(el('span', 'meta', provider.local ? 'no key needed' : 'no API key for this provider'));
     }
+    row.append(identity, state, actions);
     root.append(row);
   }
 }
@@ -242,6 +282,8 @@ $('discover').addEventListener('click', async () => {
 
 async function loadVaults() {
   const { projects } = await api('/api/vault');
+  vaultCache = projects;
+  renderOverview();
   const select = $('vault-project'); select.replaceChildren();
   for (const project of projects) { const option = el('option', '', project.name); option.value = project.id; select.append(option); }
   const has = projects.length > 0;
@@ -256,15 +298,28 @@ async function loadVaultFiles() {
   if (!project) return;
   const { files } = await api('/api/vault/files?project=' + encodeURIComponent(project));
   const root = $('vault-files'); root.replaceChildren();
+  const open = async (file) => {
+    try {
+      const data = await api('/api/vault/files?project=' + encodeURIComponent(project) + '&path=' + encodeURIComponent(file.path));
+      $('vault-title').textContent = file.path;
+      $('vault-title').dataset.path = file.path;
+      $('vault-body').textContent = data.content;
+      root.querySelectorAll('.noterow').forEach((node) => node.classList.toggle('active', node.dataset.path === file.path));
+    } catch (e) { notice(e.message); }
+  };
   for (const file of files) {
-    const button = el('button', 'chat'); button.append(el('strong', '', file.path), el('span', 'meta', Math.round(file.bytes / 1024) + ' KB'));
-    button.onclick = async () => {
-      try {
-        const data = await api('/api/vault/files?project=' + encodeURIComponent(project) + '&path=' + encodeURIComponent(file.path));
-        $('vault-title').textContent = file.path; $('vault-body').textContent = data.content;
-      } catch (e) { notice(e.message); }
-    };
+    const button = el('button', 'noterow');
+    button.dataset.path = file.path;
+    const size = file.bytes < 1024 ? file.bytes + ' B' : Math.round(file.bytes / 1024) + ' KB';
+    button.append(el('strong', '', file.path), el('span', 'meta', size));
+    button.onclick = () => open(file);
     root.append(button);
+  }
+  if (!files.length) { root.append(el('p', 'meta', 'This vault has no notes yet.')); $('vault-title').textContent = 'No notes yet'; $('vault-body').textContent = ''; }
+  else {
+    const current = $('vault-title').dataset.path;
+    if (!current || !files.some((file) => file.path === current)) await open(files[0]);
+    else await open(files.find((file) => file.path === current));
   }
   $('vault-export').hidden = false;
   $('vault-export').href = '/api/vault/export?project=' + encodeURIComponent(project);
@@ -295,12 +350,112 @@ $('tui-stop').addEventListener('click', async () => {
   $('tui').hidden = true; $('tui').src = 'about:blank'; $('tui-stop').hidden = true;
 });
 
+function timeAgo(iso) {
+  const then = Date.parse(iso || '');
+  if (!Number.isFinite(then)) return '';
+  const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return minutes + ' min ago';
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return hours + (hours === 1 ? ' hour ago' : ' hours ago');
+  const days = Math.round(hours / 24);
+  return days < 30 ? days + (days === 1 ? ' day ago' : ' days ago') : new Date(then).toLocaleDateString();
+}
+
+function statTile(label, value, note) {
+  const tile = el('div', 'metric');
+  tile.append(el('span', 'metric-label', label), el('span', 'metric-value', String(value ?? 0)));
+  if (note) tile.append(el('span', 'metric-note', note));
+  return tile;
+}
+
+function renderOverview() {
+  const metrics = $('metrics');
+  if (!metrics) return;
+  const messages = lastChats.reduce((total, chat) => total + (chat.messages || 0), 0);
+  const projects = new Set(lastChats.map((chat) => chat.projectId)).size;
+  const ready = providerCache.filter((provider) => provider.configured).length;
+  metrics.replaceChildren(
+    statTile('Chats', lastChats.length, lastChats.length ? 'Updated ' + timeAgo(lastChats[0].updatedAt) : 'None yet'),
+    statTile('Messages', messages, lastChats.length ? 'Across ' + lastChats.length + (lastChats.length === 1 ? ' chat' : ' chats') : 'Nothing sent yet'),
+    statTile('Projects', projects, projects === 1 ? 'One project' : 'Projects with chats'),
+    statTile('Providers ready', ready, providerCache.length ? 'of ' + providerCache.length + ' in the catalog' : 'Checking the catalog')
+  );
+
+  const kv = $('session-kv');
+  if (kv) kv.replaceChildren();
+  if (kv) {
+    const rows = [
+      ['Model', sessionInfo?.model ? String(sessionInfo.model).replace(':', '/') : 'not set'],
+      ['Effort', sessionInfo?.effort || 'auto'],
+      ['Mode', sessionInfo?.mode || 'build'],
+      ['Account', sessionInfo?.user?.owner ? 'owner' : 'member']
+    ];
+    for (const [label, value] of rows) {
+      const row = el('div', 'kv-row');
+      row.append(el('dt', '', label), el('dd', '', value));
+      kv.append(row);
+    }
+  }
+
+  const recent = $('recent');
+  if (recent) {
+    recent.replaceChildren();
+    if (!lastChats.length) {
+      const empty = el('div', 'table-empty');
+      empty.append(el('p', '', 'No chats yet.'), el('p', 'meta', 'Start one with New chat, or send a message in the terminal. Saved chats appear here. '));
+      recent.append(empty);
+    } else {
+      const head = el('div', 'table-row table-head');
+      for (const label of ['Chat', 'Project', 'Messages', 'Updated']) head.append(el('span', '', label));
+      recent.append(head);
+      for (const chat of lastChats.slice(0, 6)) {
+        const row = el('button', 'table-row table-link');
+        row.type = 'button';
+        row.append(el('span', 'cell-title', chat.title || 'Untitled'), el('span', 'cell-dim', chat.project || ''), el('span', 'cell-num', String(chat.messages || 0)), el('span', 'cell-dim', timeAgo(chat.updatedAt) || 'unknown'));
+        row.onclick = () => { setView('chats'); openChat(chat.id).catch((error) => notice(error.message)); };
+        recent.append(row);
+      }
+    }
+  }
+
+  const providerList = $('overview-providers');
+  if (providerList) {
+    providerList.replaceChildren();
+    const shown = providerCache.slice(0, 6);
+    if (!shown.length) providerList.append(el('li', 'meta', 'Reading the provider catalog…'));
+    for (const provider of shown) {
+      const item = el('li', 'provider-row');
+      const name = el('span', 'provider-name', provider.name);
+      const state = el('span', 'provider-state');
+      state.append(el('span', 'dot' + (provider.configured ? ' ready' : '')), el('span', '', provider.local ? 'local' : provider.configured ? provider.source : 'needs key'));
+      item.append(name, state);
+      providerList.append(item);
+    }
+    if (providerCache.length > shown.length) providerList.append(el('li', 'provider-more', '+' + (providerCache.length - shown.length) + ' more in Providers'));
+  }
+
+  const vaultCard = $('overview-vault-card'), vaultNote = $('overview-vault');
+  if (vaultCard) vaultCard.hidden = !sessionInfo?.user?.owner;
+  if (vaultNote) {
+    if (vaultCache === null) vaultNote.textContent = 'Checking for project vaults…';
+    else if (!vaultCache.length) vaultNote.textContent = 'No project has a vault yet. Run /vault in the terminal to create one.';
+    else vaultNote.textContent = vaultCache.length + (vaultCache.length === 1 ? ' project with a vault · ' : ' projects with vaults · ') + vaultCache.map((project) => project.name).slice(0, 3).join(', ');
+  }
+}
+
 (async () => {
   try {
     sessionInfo = await api('/api/session');
     csrf = sessionInfo.csrf;
-    $('who').textContent = sessionInfo.user.email + ' · ' + sessionInfo.user.provider;
+    $('who').textContent = sessionInfo.user.email;
     $('invite').hidden = !sessionInfo.user.owner;
+    $('tab-btn-vault').hidden = !sessionInfo.user.owner;
+    $('topbar-model').textContent = modelText(sessionInfo.model, sessionInfo.effort);
+    renderOverview();
+    if (sessionInfo.user.owner) loadVaults().catch(() => {});
+    else vaultCache = [];
     await Promise.all([loadChats(), loadProviders()]);
+    setView('overview');
   } catch (e) { notice(e.message); }
 })();

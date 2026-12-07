@@ -5,29 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>APEX — a coding agent on your computer</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="landing">
 <header class="top">
-  <a class="brand" href="/"><span class="logo">APEX</span><span class="meta">local-first coding agent</span></a>
+  <a class="brand" href="/"><span class="logo">APEX</span><span class="meta">local coding agent</span></a>
   <nav class="actions">
-    <a class="navlink" href="{{REPO}}" target="_blank" rel="noreferrer">Star on GitHub</a>
-    <a class="btn ghost" href="/app">Open the app</a>
+    <a class="navlink" href="#setup">Setup</a>
+    <a class="navlink" href="#providers">Providers</a>
+    <a class="navlink" href="#signin">Sign in</a>
+    <a class="btn ghost" href="{{REPO}}" target="_blank" rel="noreferrer">GitHub</a>
+    <a class="btn" href="/app">Open the app</a>
   </nav>
 </header>
+
 <main class="wrap">
   <section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">Terminal agent · live cockpit</p>
-      <h1>Watch the agent work.<br>Keep the keys.</h1>
-      <p class="lead">APEX runs commands, edits files and shows the evidence for each change. You approve the steps, and your provider keys stay in this computer's storage.</p>
+      <p class="eyebrow">Terminal agent · approvals · local vault</p>
+      <h1>An agent that shows<br>its work.</h1>
+      <p class="lead">APEX runs commands, edits files and returns the evidence for each step. You approve the tools it may use, and this browser companion reads the same local state your terminal writes.</p>
       <div class="row hero-actions">
         <a class="btn" href="#setup">Set it up</a>
         <a class="btn ghost" href="#signin">Sign in</a>
       </div>
       <p class="fine">Saved provider keys use local OS-backed storage. Hosted model requests send prompts and may include project or vault excerpts and tool results.</p>
     </div>
-    <figure class="cockpit" role="img" aria-label="APEX cockpit preview: a prompt, a tool approval and a passing test run">
+    <figure class="cockpit" role="img" aria-label="Preview of the terminal: a request, an approval for the test command, then the edits and checks that followed">
       <div class="cockpit-bar">
         <span class="cockpit-title">apex</span>
         <span class="cockpit-path">~/projects/apex-cli</span>
@@ -40,14 +45,21 @@
           <div class="term-actions"><span class="term-btn primary">Allow</span><span class="term-btn">Deny</span></div>
         </div>
         <ol class="term-steps">
-          <li><span class="term-mark" aria-hidden="true">✓</span><span>Ran <code>npm test</code> · 672 passed</span></li>
+          <li><span class="term-mark" aria-hidden="true">✓</span><span>Ran <code>npm test</code> · checks passed</span></li>
           <li><span class="term-mark" aria-hidden="true">✓</span><span>Edited 2 files · <span class="plus">+18</span> <span class="minus">−6</span></span></li>
-          <li><span class="term-mark" aria-hidden="true">✓</span><span>Checks passed</span></li>
+          <li><span class="term-mark" aria-hidden="true">✓</span><span>Recorded the receipt in the transcript</span></li>
         </ol>
-        <p class="term-foot"><span>build</span><span>672 tests</span><span>$0.41 spend</span></p>
+        <p class="term-foot"><span>build</span><span>plan before run</span><span>keys local</span></p>
       </div>
     </figure>
   </section>
+
+  <dl class="spec">
+    <div><dt>Where it runs</dt><dd>Your computer, bound to loopback</dd></div>
+    <div><dt>Keys</dt><dd>OS-backed storage, never rendered</dd></div>
+    <div><dt>Tools</dt><dd>Approved per call, with arguments</dd></div>
+    <div><dt>Notes</dt><dd>Plain Markdown, Obsidian-compatible</dd></div>
+  </dl>
 
   <section id="setup" class="block setup">
     <div class="section-head">
@@ -79,7 +91,7 @@
     <p class="note">For chats, open another terminal in the checkout and run <code>node bin/apex.js "path/to/your/project"</code> with your project path. Choose a model and send a message in the CLI; the portal lists saved, non-empty chats from the same APEX home. Refresh the app to see new chats.</p>
   </section>
 
-  <section class="block">
+  <section id="providers" class="block">
     <div class="section-head">
       <h2>Providers built in <span class="count">{{PROVIDER_COUNT}}</span></h2>
       <p class="meta">Keys are optional until you pick a hosted model. Local providers need no key.</p>
@@ -90,6 +102,7 @@
   <section class="block">
     <div class="section-head">
       <h2>Known models</h2>
+      <p class="meta">Models with a saved price or metadata entry, so cost estimates have a source.</p>
     </div>
     <div class="models">{{MODELS}}</div>
   </section>

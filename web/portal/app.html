@@ -4,112 +4,188 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>APEX app</title>
+<title>APEX workspace</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="app">
-<header class="top">
-  <a class="brand" href="/"><span class="logo">APEX</span><span id="who" class="meta"></span></a>
-  <nav class="actions">
-    <button class="navlink" id="invite" hidden>Invite</button>
-    <a class="navlink" href="https://github.com/JustB3Tr/apex-cli" target="_blank" rel="noreferrer">GitHub</a>
-    <button class="navlink" id="logout">Sign out</button>
-  </nav>
-</header>
-<main class="wrap">
-  <nav class="tabs" role="tablist" aria-label="App sections">
-    <button class="tab" id="tab-btn-chats" role="tab" aria-controls="tab-chats" aria-selected="true" data-tab="chats">Chats</button>
-    <button class="tab" id="tab-btn-keys" role="tab" aria-controls="tab-keys" aria-selected="false" data-tab="keys">Providers &amp; keys</button>
-    <button class="tab" id="tab-btn-vault" role="tab" aria-controls="tab-vault" aria-selected="false" data-tab="vault">Vault</button>
-    <button class="tab" id="tab-btn-tui" role="tab" aria-controls="tab-tui" aria-selected="false" data-tab="tui">Remote TUI</button>
-  </nav>
-  <p id="notice" class="error" role="alert"></p>
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><span class="caret"></span></span>
+      <span class="brand-word">APEX</span>
+    </a>
+    <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="Workspace sections">
+      <button class="rail-item" id="tab-btn-overview" role="tab" aria-controls="tab-overview" aria-selected="true" data-view="overview">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+        <span>Overview</span>
+      </button>
+      <button class="rail-item" id="tab-btn-chats" role="tab" aria-controls="tab-chats" aria-selected="false" data-view="chats">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Chats</span>
+        <span class="rail-count" id="rail-chats" hidden></span>
+      </button>
+      <button class="rail-item" id="tab-btn-keys" role="tab" aria-controls="tab-keys" aria-selected="false" data-view="keys">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777z"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>
+        <span>Providers</span>
+      </button>
+      <button class="rail-item" id="tab-btn-vault" role="tab" aria-controls="tab-vault" aria-selected="false" data-view="vault" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Vault</span>
+      </button>
+      <button class="rail-item" id="tab-btn-tui" role="tab" aria-controls="tab-tui" aria-selected="false" data-view="tui">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span>Remote TUI</span>
+      </button>
+    </nav>
+    <div class="rail-foot">
+      <p class="rail-user" id="who"></p>
+      <div class="rail-links">
+        <button class="rail-link" id="invite" hidden>Invite</button>
+        <a class="rail-link" href="https://github.com/JustB3Tr/apex-cli" target="_blank" rel="noreferrer">Source</a>
+        <button class="rail-link" id="logout">Sign out</button>
+      </div>
+    </div>
+  </aside>
 
-  <section id="tab-chats" class="panel chat-shell" role="tabpanel" aria-labelledby="tab-btn-chats">
-    <aside class="sidebar" aria-label="Chats">
-      <div class="sidebar-head"><span>Chats</span><button class="btn ghost small" id="new-chat">New chat</button></div>
-      <div id="chats" class="chat-list"></div>
-    </aside>
-    <div class="conversation">
-      <header class="conversation-head">
-        <div><h2 id="chat-title">Chats</h2><p id="chat-meta" class="meta"></p></div>
-        <div class="row"><button class="btn ghost small" id="share" hidden>Share</button><a class="btn ghost small" id="export" hidden>Export</a></div>
-      </header>
-      <div id="thread" class="thread">
-        <div id="empty" class="empty">
-          <div class="empty-inner">
-            <span class="empty-mark" aria-hidden="true">▌</span>
-            <h2>No chat open</h2>
-            <p>Pick a conversation, or start a new one.</p>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-head">
+        <h1 id="view-title">Overview</h1>
+        <p id="view-sub" class="topbar-sub">Local workspace</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill" id="topbar-model">no model</span>
+        <button class="btn small" id="new-chat">New chat</button>
+      </div>
+    </header>
+    <p id="notice" class="error" role="alert"></p>
+
+    <div class="views">
+      <section id="tab-overview" class="panel overview" role="tabpanel" aria-labelledby="tab-btn-overview">
+        <div class="metrics" id="metrics"></div>
+        <div class="overview-grid">
+          <div class="stack">
+            <section class="card flush">
+              <div class="card-head">
+                <div><h2>Recent chats</h2><p class="meta">Conversations from this APEX home, newest first.</p></div>
+                <button class="btn ghost small" data-goto="chats">Open chats</button>
+              </div>
+              <div id="recent" class="table"></div>
+            </section>
+            <section class="card" id="overview-vault-card">
+              <div class="card-head">
+                <div><h2>Vault</h2><p class="meta">Plain Markdown notes kept with the project.</p></div>
+                <button class="btn ghost small" data-goto="vault">Open</button>
+              </div>
+              <p id="overview-vault" class="meta">Checking…</p>
+            </section>
+          </div>
+          <div class="stack">
+            <section class="card">
+              <div class="card-head"><div><h2>Session</h2><p class="meta">Defaults the portal sends with each turn.</p></div></div>
+              <dl class="kv" id="session-kv"></dl>
+            </section>
+            <section class="card">
+              <div class="card-head">
+                <div><h2>Providers</h2><p class="meta">Keys stay in this computer's storage.</p></div>
+                <button class="btn ghost small" data-goto="keys">Manage</button>
+              </div>
+              <ul class="provider-index" id="overview-providers"></ul>
+            </section>
           </div>
         </div>
-        <div id="messages" class="messages"></div>
-        <div id="live" class="live" hidden>
-          <div class="live-head"><span class="pulse"></span><span>Working</span></div>
-          <div id="steps" class="steps"></div>
-          <div id="stream" class="stream"></div>
-        </div>
-        <div id="approval"></div>
-      </div>
-      <form id="composer" class="composer" hidden>
-        <textarea id="prompt" rows="1" maxlength="20000" placeholder="Message APEX…"></textarea>
-        <div class="composer-row"><span id="composer-model" class="chip"></span><span class="spacer"></span><button class="btn ghost small" type="button" id="stop" hidden>Stop</button><button class="btn small" type="submit" id="send">Send</button></div>
-      </form>
-      <details id="context-box" class="thread-extra" hidden><summary>Context summary for the last request</summary><pre id="context"></pre></details>
-      <details id="shares-box" class="thread-extra" hidden><summary>Share links</summary><div id="shares"></div></details>
-    </div>
-  </section>
+      </section>
 
-  <section id="tab-keys" class="panel" role="tabpanel" aria-labelledby="tab-btn-keys" hidden>
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2>Providers and keys</h2>
-          <p class="meta">Saved keys live in the APEX vault on this computer and are never shown here. Local providers need no key.</p>
+      <section id="tab-chats" class="panel chat-shell" role="tabpanel" aria-labelledby="tab-btn-chats" hidden>
+        <aside class="sidebar" aria-label="Chats">
+          <div class="sidebar-head"><span>Chats</span><span class="rail-count" id="sidebar-count"></span></div>
+          <div id="chats" class="chat-list"></div>
+        </aside>
+        <div class="conversation">
+          <header class="conversation-head">
+            <div><h2 id="chat-title">Chats</h2><p id="chat-meta" class="meta"></p></div>
+            <div class="row"><button class="btn ghost small" id="share" hidden>Share</button><a class="btn ghost small" id="export" hidden>Export</a></div>
+          </header>
+          <div id="thread" class="thread">
+            <div id="empty" class="empty">
+              <div class="empty-inner">
+                <span class="empty-mark" aria-hidden="true"><span class="caret"></span></span>
+                <h2>No chat open</h2>
+                <p>Pick a conversation on the left, or start a new one. Chats made in the terminal appear here too.</p>
+              </div>
+            </div>
+            <div id="messages" class="messages"></div>
+            <div id="live" class="live" hidden>
+              <div class="live-head"><span class="dot" aria-hidden="true"></span><span>Working</span></div>
+              <div id="steps" class="steps"></div>
+              <div id="stream" class="stream"></div>
+            </div>
+            <div id="approval"></div>
+          </div>
+          <form id="composer" class="composer" hidden>
+            <textarea id="prompt" rows="1" maxlength="20000" placeholder="Message APEX…" aria-label="Message APEX"></textarea>
+            <div class="composer-row"><span id="composer-model" class="chip"></span><span class="spacer"></span><button class="btn ghost small" type="button" id="stop" hidden>Stop</button><button class="btn small" type="submit" id="send">Send</button></div>
+          </form>
+          <details id="context-box" class="thread-extra" hidden><summary>Context summary for the last request</summary><pre id="context"></pre></details>
+          <details id="shares-box" class="thread-extra" hidden><summary>Share links</summary><div id="shares"></div></details>
         </div>
-        <div class="row">
-          <button class="btn small" id="discover">Discover models</button>
-          <button class="btn ghost small" id="check">Check endpoints</button>
-        </div>
-      </div>
-      <p class="meta card-note">Checking calls each configured provider's model list; no inference.</p>
-      <div id="checks" class="models"></div>
-      <div id="providers"></div>
-      <div id="models" class="models"></div>
-    </div>
-  </section>
+      </section>
 
-  <section id="tab-vault" class="panel" role="tabpanel" aria-labelledby="tab-btn-vault" hidden>
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2>Vault</h2>
-          <p class="meta">Notes live in the project's vault folder on this computer.</p>
+      <section id="tab-keys" class="panel" role="tabpanel" aria-labelledby="tab-btn-keys" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Providers and keys</h2>
+              <p class="meta">Saved keys live in the APEX vault on this computer and are never shown here. Local providers need no key.</p>
+            </div>
+            <div class="row">
+              <button class="btn small" id="discover">Discover models</button>
+              <button class="btn ghost small" id="check">Check endpoints</button>
+            </div>
+          </div>
+          <p class="meta card-note">Checking calls each configured provider's model list; no inference.</p>
+          <p id="provider-summary" class="meta card-note"></p>
+          <div id="provider-head" class="provider-line provider-head"><span>Provider</span><span>Status</span><span>Key</span></div>
+          <div id="checks" class="models"></div>
+          <div id="providers"></div>
+          <div id="models" class="models"></div>
         </div>
-        <div class="row"><a class="btn ghost small" id="vault-export" hidden>Export JSON</a><label class="btn ghost small">Import JSON<input id="vault-import" class="visually-hidden" type="file" accept="application/json"></label></div>
-      </div>
-      <div id="vault-project-row" class="row vault-project" hidden><label>Project<select id="vault-project"></select></label></div>
-      <p id="vault-empty" class="vault-empty">No project has a vault yet. Run <code>/vault</code> in the terminal to create one.</p>
-      <div id="vault-split" class="split" hidden>
-        <aside class="list" id="vault-files"></aside>
-        <div class="vault-read"><h2 id="vault-title">Choose a note</h2><pre id="vault-body"></pre></div>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <section id="tab-tui" class="panel" role="tabpanel" aria-labelledby="tab-btn-tui" hidden>
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2>Remote TUI</h2>
-          <p class="meta">Read-only live view of the real terminal. It starts a new terminal session, not the selected chat. Input stays in the terminal unless you start the cockpit with control enabled.</p>
+      <section id="tab-vault" class="panel" role="tabpanel" aria-labelledby="tab-btn-vault" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Vault</h2>
+              <p class="meta">Notes live in the project's vault folder on this computer.</p>
+            </div>
+            <div class="row"><a class="btn ghost small" id="vault-export" hidden>Export JSON</a><label class="btn ghost small">Import JSON<input id="vault-import" class="visually-hidden" type="file" accept="application/json"></label></div>
+          </div>
+          <div id="vault-project-row" class="row vault-project" hidden><label>Project<select id="vault-project"></select></label></div>
+          <p id="vault-empty" class="vault-empty">No project has a vault yet. Run <code>/vault</code> in the terminal to create one.</p>
+          <div id="vault-split" class="split" hidden>
+            <aside class="list" id="vault-files"></aside>
+            <div class="vault-read"><h2 id="vault-title">Choose a note</h2><pre id="vault-body"></pre></div>
+          </div>
         </div>
-        <div class="row"><button class="btn" id="tui-open">Open live TUI</button><button class="btn ghost small" id="tui-stop" hidden>Stop</button></div>
-      </div>
-      <iframe id="tui" title="APEX terminal" hidden></iframe>
+      </section>
+
+      <section id="tab-tui" class="panel" role="tabpanel" aria-labelledby="tab-btn-tui" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Remote TUI</h2>
+              <p class="meta">Read-only live view of the real terminal. It starts a new terminal session, not the selected chat. Input stays in the terminal unless you start the cockpit with control enabled.</p>
+            </div>
+            <div class="row"><button class="btn" id="tui-open">Open live TUI</button><button class="btn ghost small" id="tui-stop" hidden>Stop</button></div>
+          </div>
+          <iframe id="tui" title="APEX terminal" hidden></iframe>
+        </div>
+      </section>
     </div>
-  </section>
-</main>
+  </div>
+</div>
 <script src="/app.js"></script>
 </body>
 </html>
