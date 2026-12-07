@@ -1,7 +1,7 @@
 import {checkProgress} from '../server/runtime/progress.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile,access,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,access,readFile,readdir} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createStore} from '../server/store.js';
@@ -82,6 +82,23 @@ test('global replacement expansion is bounded before allocation and invalid coun
  await writeFile(path.join(project.path,'README.md'),'a'.repeat(20));const before=await fileReadSnapshot(project.path,'README.md');
  for(const expectedOccurrences of [0,10001,'20'])await assert.rejects(()=>filePatch(project.path,'README.md',{expectedHash:before.sourceSHA256,replacements:[{oldText:'a',newText:'x',expectedOccurrences}]}),/integer/);
  await assert.rejects(()=>filePatch(project.path,'README.md',{expectedHash:before.sourceSHA256,replacements:[{oldText:'a',newText:'x'.repeat(150000),expectedOccurrences:20}]}),/2MB/);assert.equal(await readFile(path.join(project.path,'README.md'),'utf8'),'a'.repeat(20));
+}));
+
+// Staging a patch for 'notes.txt:stream' created a real file named '.notes.txt':
+// on Windows a colon in the basename opens an alternate data stream, so the
+// installer wrote a sibling instead of the patched file.
+test('a patch whose name cannot be installed never leaves a stray sibling behind',()=>fixture(async({project})=>{
+ await writeFile(path.join(project.path,'notes.md'),'original');
+ const before=await fileReadSnapshot(project.path,'notes.md');
+ for(const target of ['notes.md:stream','notes.md.','con','aux']){
+  const error=await filePatch(project.path,target,{expectedHash:before.sourceSHA256,replacements:[{oldText:'original',newText:'patched'}]}).then(()=>null,reason=>reason);
+  assert.ok(error,'the patch is refused: '+target);
+  // The fixture also seeds README.md and a repository, so only files this test
+  // created (and anything staged beside the target) are compared.
+  const siblings=(await readdir(project.path)).filter(name=>!['.apex','.git','README.md','notes.md'].includes(name)||name==='notes.md');
+  assert.deepEqual(siblings.sort(),['notes.md'],'nothing was staged beside the file for '+target);
+ }
+ assert.equal(await readFile(path.join(project.path,'notes.md'),'utf8'),'original');
 }));
 
 test('budget stop returns a local evidence handoff without an extra paid summary request',()=>fixture(async({store,project,session})=>{

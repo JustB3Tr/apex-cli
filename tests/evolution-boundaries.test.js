@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PassThrough} from 'node:stream';
-import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,rm,readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {createStore} from '../server/store.js';
@@ -38,3 +38,15 @@ test('successful commands that also change source are not called current verifie
 test('plain terminal menus are escape-free, keep prompt state and refuse echoed secret entry',async()=>{
  const input=new PassThrough(),output=new PassThrough();let text='';output.on('data',chunk=>text+=chunk);const ui=new PlainTerminalUI(input,output);try{ui.write('\x1b[31mSafe\x1b[0m');const answer=ui.dialog({title:'Select a mode',items:[{value:'plan',label:'Plan'},{value:'build',label:'Build'}]});input.write('2\n');assert.equal(await answer,'build');await assert.rejects(()=>ui.question('Token',{secret:true}),/Hidden credential/);const command=ui.question('',{history:true});input.write('!pwd\n');assert.equal(await command,'!pwd');assert.equal(ui.lastSubmission.pasted,true);assert.ok(!text.includes('\x1b'));}finally{ui.close();input.destroy();output.destroy();}
 });
+
+test('a password containing a quote or backslash is redacted in the stored transcript',()=>fixture(async({root,store,project,session})=>{
+// Serialising a message escapes " and \, so a password holding one of those
+// characters never matched the raw text and survived into state.json.
+const password='Tr0ub"le\\Pass-99';process.env.APEX_TEST_DB_PASSWORD=password;
+const runtime=createRuntime({store,models:local,fetch:async()=>Response.json({choices:[{message:{role:'assistant',content:'pw='+password}}]})});
+try{await runtime.chat({projectId:project.id,sessionId:session.id,model:'ollama:fixture',message:'echo it'});}
+finally{await runtime.close();delete process.env.APEX_TEST_DB_PASSWORD;}
+const files=[];const walk=async d=>{for(const e of await readdir(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())await walk(p);else files.push(p);}};
+await walk(path.join(root,'state'));
+for(const file of files)assert.equal((await readFile(file,'utf8')).includes('Tr0ub'),false,path.basename(file)+' kept the password');
+}));

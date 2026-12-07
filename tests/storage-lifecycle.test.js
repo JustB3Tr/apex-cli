@@ -1,5 +1,23 @@
+
+// A contender that lost the race for the recovery tombstone used to report the
+// document as permanently busy: the orphaned tombstone is claimed by nobody.
+test('an orphaned lock recovery tombstone does not wedge the document',async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),'apex-doc-')),file=path.join(folder,'state.json'),saved=document(file,{count:0});
+ try{
+  await saved.mutate(value=>{value.count=1;});
+  const token=randomUUID();
+  await mkdir(file+'.lock',{recursive:true});
+  await writeFile(path.join(file+'.lock','owner.json'),JSON.stringify({pid:2147483646,token,at:Date.now()}));
+  // A previous contender published its tombstone and then died before retiring.
+  await mkdir(file+'.lock.recovered-'+token,{recursive:true});
+  await writeFile(path.join(file+'.lock.recovered-'+token,'claimer.json'),JSON.stringify({pid:2147483646,at:Date.now()}));
+  await saved.mutate(value=>{value.count=2;});
+  assert.equal((await saved.read()).count,2,'the document is writable again');
+  assert.equal(JSON.parse(await readFile(file,'utf8')).count,2);
+ }finally{await rm(folder,{recursive:true,force:true});}
+});
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm,readFile,writeFile,mkdir,stat,access,readdir} from 'node:fs/promises';import path from 'node:path';import os from 'node:os';import {randomUUID} from 'node:crypto';
-import {createHub} from '../server/hub.js';import {createAccountService,createAccountInvite} from '../server/accounts.js';import {accountClient} from '../server/account-client.js';import {exportBackup,verifyDeletionArchive,openArchiveWithPassword,readBackupArchive} from '../server/backup-export.js';import {accountRetention} from '../cli/account-retention.js';import {createStore} from '../server/store.js';
+import {document} from '../server/document.js';import {createHub} from '../server/hub.js';import {createAccountService,createAccountInvite} from '../server/accounts.js';import {accountClient} from '../server/account-client.js';import {exportBackup,verifyDeletionArchive,openArchiveWithPassword,readBackupArchive} from '../server/backup-export.js';import {accountRetention} from '../cli/account-retention.js';import {createStore} from '../server/store.js';
 import {accountCommands} from '../cli/account-commands.js';
 async function scratch(fn){const root=await mkdtemp(path.join(os.tmpdir(),'apex-storage-'));try{await fn(root);}finally{await rm(root,{recursive:true,force:true});}}
 const password='fixture-master-password-not-real';

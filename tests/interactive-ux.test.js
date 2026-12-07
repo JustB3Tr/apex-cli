@@ -75,6 +75,35 @@ test('shell execution bounds output, cancels and times out without sending model
  const controller=new AbortController();const pending=executeShell(sleep,{cwd:project.path,signal:controller.signal});setTimeout(()=>controller.abort(),200);assert.equal((await pending).cancelled,true);
  const loud=process.platform==='win32'?"Write-Output ('x' * 100000)":"yes x";
  const bounded=await executeShell(loud,{cwd:project.path,maxBytes:1000});assert.equal(bounded.truncated,true);assert.ok(Buffer.byteLength(bounded.stdout)+Buffer.byteLength(bounded.stderr)<=1000);
- const missing=await executeShell('pwd',{cwd:path.join(project.path,'missing-directory')});assert.equal(missing.spawnError,'ENOENT');assert.equal(missing.exitCode,null);
+ // A missing working directory fails the spawn, and the receipt has to name the
+ // directory instead of reporting a command that produced nothing.
+ const missing=await executeShell('pwd',{cwd:path.join(project.path,'missing-directory')});assert.equal(missing.spawnError,'ENOENT');assert.equal(missing.exitCode,null);assert.match(missing.stderr,/missing-directory/);
+}));
+test('a shell receipt settles when the shell exits, not when its background child closes',()=>fixture(async({project})=>{
+  // A descendant that inherits stdout used to hold the receipt forever: no timeout
+  // could end it, because the timer only asked the shell itself to stop.
+  // The background child keeps its inherited handle open, so the receipt must not
+  // wait for the pipe to close, and the fixture must not clean up while it lives.
+  const verbose=process.platform!=='win32',command=verbose?'echo started; sleep 2 >/dev/null 2>&1 &':'cmd /c "start /b ping -n 2 127.0.0.1 >nul"';
+  const started=Date.now(),receipt=await executeShell(command,{cwd:project.path,timeout:4000});
+  assert.ok(Date.now()-started<15000,'the receipt is not held by a detached descendant');
+  assert.equal(receipt.timedOut,false,'the shell itself finished in time');
+  if(verbose)assert.equal(receipt.stdout.trim(),'started','the shell told the person it started before exiting');
+  await new Promise(done=>setTimeout(done,process.platform==='win32'?3000:2000));
+}));
+test('a shell that cannot start reports a spawn error instead of crashing the CLI',()=>fixture(async({project})=>{
+  // The receipt might be reported before the fixture has finished with the folder.
+  const receipt=await executeShell('echo hi',{cwd:path.join(project.path,'gone')});
+  assert.equal(receipt.spawnError,'ENOENT');
+  assert.equal(receipt.exitCode,null);
+  assert.ok(receipt.stderr.length>0,'the person is told why nothing ran');
+}));
+test('a typed command is not cut off at the default timeout',()=>fixture(async({project})=>{
+  // timeout 0 means a person is watching: only Esc ends the command.
+  const slow=process.platform==='win32'?'Start-Sleep -Milliseconds 900; Write-Output done':'sleep 0.9; echo done';
+  const receipt=await executeShell(slow,{cwd:project.path,timeout:0});
+  assert.equal(receipt.timedOut,false);
+  assert.equal(receipt.exitCode,0);
+  assert.match(receipt.stdout,/done/);
 }));
 

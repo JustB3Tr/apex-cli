@@ -418,7 +418,7 @@ export async function run(args=process.argv.slice(2)){
 
   const withMentions=async text=>{
    if(!text.includes('@'))return text;
-   let attached;try{attached=await mentionContext(text,project.path);}catch{return text;}
+   let attached;try{attached=await mentionContext(text,project.path,{vaultPath:project.vaultPath||null});}catch{return text;}
    if(attached.included.length){
     const kb=Math.max(1,Math.round(attached.bytes/1024));
     print('Referenced '+attached.included.length+' file'+(attached.included.length===1?'':'s')+' · '+kb+' KB'+truncationNote(attached));
@@ -474,7 +474,8 @@ export async function run(args=process.argv.slice(2)){
   confirm:async text=>/^y(?:es)?$/i.test((await rl.question(text+' [y/N]')).trim()),
   execute:async command=>{
    shellAbort=new AbortController();busy=true;rl.startWorking();rl.setActivity('Running local command');
-   try{return await executeShell(command,{cwd:project.path,signal:shellAbort.signal});}
+   // A typed command is the person's own: no 30-second cap, and Esc cancels it.
+   try{return await executeShell(command,{cwd:project.path,signal:shellAbort.signal,timeout:0});}
    finally{busy=false;shellAbort=null;rl.stopWorking();}
   }};
 

@@ -52,9 +52,32 @@ test('a request timeout is reported distinctly from a user cancellation',async()
  finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
 });
 
+// The provider used the key and passed the work, but quoted no cost: the job must
+// not be left 'needs_attention' or the next turn of the same chat is refused and a
+// working setup is reported to the person as 'APEX stopped: Job is needs_attention'.
+test('a provider that omits cost settles as unknown yet the turn still completes',async()=>{
+ let posts=0;const f=await fixture(async()=>{
+  posts++;
+  return posts===1
+   ? Response.json({choices:[{message:{role:'assistant',content:'',tool_calls:[{id:'t1',type:'function',function:{name:'list_files',arguments:'{"path":"."}'}}]}}],usage:{prompt_tokens:7,completion_tokens:4}})
+   : Response.json({choices:[{message:{role:'assistant',content:'Verified listing.'}}],usage:{prompt_tokens:7,completion_tokens:4}});
+ });
+ try{const result=await chat(f);
+  assert.equal(posts,2,result.error||'stopped before the second request');
+  assert.equal(result.content,'Verified listing.','a working provider is not reported as stopped');
+  assert.equal(posts,2,'the tool result was sent back to the provider');
+  const state=await f.store.record('jobs',result.jobId);
+  assert.notEqual(state.status,'needs_attention','the job is not parked on a settled cost');
+  const [request]=await f.store.records('requests',{jobId:result.jobId});
+  assert.equal(request.state,'unknown','the unnamed cost is left for /usage reconcile');
+ }finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
+});
+
 test('an unreachable model catalog no longer masquerades as a pricing error',async()=>{
  let sends=0;const f=await fixture(async()=>{sends++;return new Response('nope',{status:500});}, {},null);
- try{const result=await chat(f);assert.match(result.error,/catalog unreachable/i);assert.doesNotMatch(result.error,/Price unavailable/);assert.ok(sends<=1,'only the catalog probe, never a paid request');}
+ // The person has to know which endpoint to check; a bare 'unreachable' sends
+ // them hunting through every provider they configured.
+ try{const result=await chat(f);assert.match(result.error,/catalog unreachable/i);assert.match(result.error,/company/,'the failing provider is named');assert.doesNotMatch(result.error,/Price unavailable/);assert.ok(sends<=1,'only the catalog probe, never a paid request');}
  finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
 });
 

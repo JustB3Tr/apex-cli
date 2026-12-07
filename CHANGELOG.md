@@ -1,3 +1,8 @@
+# 0.26.0
+
+- **A turn whose provider quoted no cost no longer fails after one request.** The request was settled as `unknown`, which parked the job as `needs_attention`; the next attempt in the same turn asked to reserve against a parked job and a working setup was reported as `APEX stopped: Job is needs_attention`. The hold still stays on the ledger for `/usage reconcile`; the job now returns to `running` once that request has settled, so the tool result is sent back and the turn completes.
+- **An orphaned lock-recovery tombstone no longer wedges a document.** When a contender published `<file>.lock.recovered-<owner token>` and died before retiring the lock, every later contender found the tombstone present and gave up, and the document stayed busy for good. The tombstone now records its claimer and is adopted when that claimer is gone.
+- **A patch whose name cannot be installed no longer stages a stray file.** A colon in the basename is an alternate data stream on Windows, so staging landed beside the target under a name derived from it.
 # 0.25.2
 
 - **A pasted Slack, Stripe, GitLab, Heroku or SendGrid key is now redacted.** `scrub` matched `sk-`, `gh*_`, `npm_`, `hf_`, `AIza`, AWS and JWT shapes only, so a key pasted into a chat went into the transcript, the exported bundle and the vault excerpt exactly as written. The vendor prefixes here carry no hint of being a key, which is why the gap survived: `xoxb-`, `glpat-`, `HRKU-` and `SG.` read as ordinary text. All five families are redacted now and `detectSecrets` names them, so a warning can say *Slack token* instead of *something*.

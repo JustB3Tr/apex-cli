@@ -19,8 +19,9 @@ export async function processRun(command,args,{cwd,env,timeout=30000,signal,maxB
    cleanupPromise=(async()=>{
     try{
      if(windows){
-      if(exited){cleanup='parent_exited_before_cleanup';cleanupError='Parent exited before tree termination; descendant cleanup cannot be verified';return;}
-      await new Promise((done,reject)=>execFile(killer,['/PID',String(child.pid),'/T','/F'],{env,windowsHide:true,timeout:5000,maxBuffer:64000},error=>error?reject(error):done()));cleanup='owned_tree_terminated';
+      // A dead parent does not free its descendants: they keep the stdio pipes, so
+      // hand taskkill the pid anyway and don't call the run failed when it is gone.
+      try{await new Promise((done,reject)=>execFile(killer,['/PID',String(child.pid),'/T','/F'],{env,windowsHide:true,timeout:5000,maxBuffer:64000},error=>error?reject(error):done()));cleanup=exited?'parent_exited_before_cleanup':'owned_tree_terminated';}catch(error){if(!(exited&&/not found|no running instance|ERROR: The process/i.test(String(error.message))))throw error;cleanup='parent_exited_before_cleanup';}
      }else{try{process.kill(-child.pid,'SIGKILL');}catch(error){if(error.code!=='ESRCH')throw error;}cleanup='owned_group_terminated';}
     }catch(error){cleanup='failed';cleanupError=String(error.message).slice(0,400);try{child.kill('SIGKILL');}catch{}}
    })();

@@ -128,7 +128,7 @@ export async function mcpMenu(c,id){
   if(id==='roblox'){
    if(!await ensureMcpBuild(c))return;
    const existing=rows.find(r=>r.name==='Roblox_Studio');if(existing)return mcpMenu(c,existing.id);
-   const recipe=process.platform==='win32'?{command:'cmd.exe',args:['/d','/c','cd /d "%LOCALAPPDATA%\\Roblox" && mcp.bat'],envNames:['LOCALAPPDATA','USERPROFILE','APPDATA']}:{command:'/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP',args:[]};
+   const recipe=process.platform==='win32'?{command:'cmd.exe',args:['/d','/c','cd /d %LOCALAPPDATA%\\Roblox && mcp.bat'],envNames:['LOCALAPPDATA','USERPROFILE','APPDATA']}:{command:'/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP',args:[]};
    if(!['win32','darwin'].includes(process.platform))throw Error('Roblox Studio requires Windows or macOS');
    if(await yes(c.ui,'Connect Roblox Studio setup?','Open Studio and your game. In Assistant > Manage MCP Servers, enable Studio as MCP server. This saves the connection; approve Connect next.')){
     const saved=await c.runtime.addMcp({name:'Roblox_Studio',type:'stdio',projectId:c.project().id,...recipe});return mcpMenu(c,saved.id);

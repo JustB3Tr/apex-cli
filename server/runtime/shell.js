@@ -8,7 +8,10 @@ import path from 'node:path';
 import {digest,privatePath,scrub} from '../safe-content.js';
 
 const MAX_FILE=2*1024*1024,MAX_INPUT=24*1024*1024,MAX_FILES=1000,MAX_OUTPUT=200000;
-const sensitive=name=>/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|APEX|_BASE_URL|NODE_OPTIONS|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_CONFIG|LD_PRELOAD|LD_LIBRARY_PATH|BASH_ENV|^ENV$|PYTHONPATH/i.test(name);
+// The conventional names that carry a credential without spelling it: SSHPASS,
+// MYSQL_PWD and GITHUB_PAT reached the model's shell while every *_PASSWORD was
+// withheld. A short list beats guessing at a prefix, which would also strip PWD.
+const sensitive=name=>/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|APEX|_BASE_URL|NODE_OPTIONS|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_CONFIG|LD_PRELOAD|LD_LIBRARY_PATH|BASH_ENV|^ENV$|PYTHONPATH|(?:PASS|PWD|AUTH|WEBHOOK|PAT)$|^(?:AWS|GCP|AZURE)_|^(?:SLACK|DISCORD|TELEGRAM)_/i.test(name);
 const within=(root,file)=>file===root||file.startsWith(root+path.sep);
 const cleanEnvironment=environment=>Object.fromEntries(Object.entries(environment||{}).filter(([name,value])=>!sensitive(name)&&typeof value==='string'));
 const literal=file=>{if(typeof file!=='string'||!file||file.length>500||path.isAbsolute(file)||/[\\:*?\x00-\x1f]/.test(file)||file.split('/').some(p=>!p||p==='.'||p==='..')||privatePath(file))throw Error('Select literal public project-relative files or directories');return file;};

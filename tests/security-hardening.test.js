@@ -103,3 +103,17 @@ test('detectSecrets names the vendor token kinds scrub removes',()=>{
 const found=detectSecrets('xoxb-EXAMPLE0EXAMPLE0-EXAMPLE012345EXAMPLE0123 glpat-EXAMPLEabcdefghijklmno');
 assert.deepEqual(found.map(f=>f.kind).sort(),['gitlab-token','slack-token']);
 });
+
+test('scrub stays linear on one long unbroken token-like run',()=>{
+// The AWS assignment guards opened with an unbounded [A-Za-z0-9_]* before a
+// literal, so every start position retried the whole run: 160KB of one word
+// took 24s. A pasted minified log line would have hung the CLI.
+const text='a'.repeat(160000);
+const started=performance.now();
+const out=scrub(text);
+const ms=performance.now()-started;
+assert.equal(out,text);
+assert.ok(ms<2000,'scrub took '+Math.round(ms)+'ms on a 160KB run');
+assert.equal(scrub('AWS_SECRET_ACCESS_KEY=abc123def456ghi789'),'AWS_SECRET_ACCESS_KEY=[REDACTED]');
+assert.equal(scrub('APP_AWS_SESSION_TOKEN=abc123def456ghi789'),'APP_AWS_SESSION_TOKEN=[REDACTED]');
+});

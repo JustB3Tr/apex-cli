@@ -75,7 +75,7 @@ test('expansion attaches the file and keeps the typed sentence intact',async()=>
  assert.match(result.message,/^why is @src\/main\.js like this\?/,'the transcript keeps the words the person typed');
  assert.match(result.message,/Referenced files/);
  assert.match(result.message,/export const answer = 42/);
- assert.match(result.message,/--- src\/main\.js \(1 KB\) ---/);
+ assert.match(result.message,/--- src\/main\.js \(26 B\) ---/,'a small file reports its real size, not a rounded KB');
 }));
 
 test('expansion refuses what the model could not read and says why',async()=>scratch(async root=>{
@@ -200,4 +200,37 @@ test('a refused file says why it was refused',async()=>scratch(async root=>{
  assert.deepEqual(result.skipped.map(file=>file.path),['credentials.json','.env','missing.js']);
  assert.equal(result.skipped[0].reason,'sensitive path','a policy refusal is not a missing file');
  assert.equal(result.skipped[2].reason,'file not found');
+}));
+test('a wide-character file is measured in bytes, so its excerpt fits the per-file cap',async()=>scratch(async root=>{
+  // Counting characters and subtracting a byte overrun made the arithmetic negative,
+  // and the file was silently dropped as soon as its text was not plain ASCII.
+  const text=String.fromCharCode(0x4f60,0x597d,0x4e16,0x754c).repeat(3000);
+  await writeFile(path.join(root,'cjk.txt'),text,'utf8');
+  const limits={maxFiles:8,totalBytes:24000,perFileBytes:12000},result=await mentionContext('read @cjk.txt',root,{limits});
+  assert.equal(result.included.length,1,'a non-ASCII file is still attached');
+  assert.ok(result.included[0].bytes<=limits.perFileBytes,'the per-file cap is bytes, not characters');
+  assert.ok(result.spent<=limits.totalBytes);
+  assert.match(result.message,/truncated/,'the model is told the excerpt is short');
+}));
+test('one file named two ways is attached once',async()=>scratch(async root=>{
+  await writeFile(path.join(root,'a.txt'),'body');
+  const result=await mentionContext('@./a.txt and @sub/../a.txt',root);
+  assert.equal(result.included.length,1);
+  assert.equal(result.skipped[0].reason,'already referenced');
+}));
+test('a small mention reports a real size and an empty file says so',async()=>scratch(async root=>{
+  await writeFile(path.join(root,'tiny.txt'),'abc');
+  await writeFile(path.join(root,'empty.txt'),'');
+  const small=await mentionContext('@tiny.txt',root);
+  assert.match(small.message,/--- tiny\.txt \(3 B\) ---/,'3 bytes is not rounded up to 1 KB');
+  const empty=await mentionContext('@empty.txt',root);
+  assert.match(empty.message,/--- empty\.txt \(empty\) ---/);
+}));
+test('binary bytes past the old four-kilobyte sample are still refused',async()=>scratch(async root=>{
+  // Only a sample used to be inspected; the control bytes here start after it.
+  const head=Buffer.alloc(5000,0x20),tail=Buffer.alloc(60,0x01);
+  await writeFile(path.join(root,'mixed.txt'),Buffer.concat([head,tail]));
+  const result=await mentionContext('@mixed.txt',root);
+  assert.equal(result.included.length,0,'a file with a binary tail is not attached');
+  assert.equal(result.skipped[0].reason,'not a text file');
 }));

@@ -1,12 +1,17 @@
 import {randomUUID} from 'node:crypto';
 const live=pid=>{if(!pid)return false;try{process.kill(pid,0);return true;}catch(e){return e.code==='EPERM';}};
 const at=()=>new Date().toISOString();
+// An unknown settlement is real spend at the reservation price until a person
+// reconciles it; booking it at $0 would re-open budget the provider already used.
 const used=request=>request.state==='settled'?request.cost:request.state==='rejected'||request.state==='not_sent'?0:request.amount;
+const spendable=requests=>requests.reduce((n,q)=>n+used(q),0);
 export function jobs(store){
  return {
-  async create({projectId,sessionId,goal,model,maxUSD=1,mode='plan',...rest}){
+  // Funded or shared jobs may start unpriced, but the first unquoted paid response
+ // has no ceiling to check: a provider that omits usage.cost would otherwise be free.
+ async create({projectId,sessionId,goal,model,maxUSD=1,mode='plan',allowUnpriced=false,...rest}){
    if(!['plan','build'].includes(mode))throw Error('Mode must be plan or build');if(maxUSD!==null&&(!Number.isFinite(maxUSD)||maxUSD<0||maxUSD>1000))throw Error('Job budget must be finite, between 0 and 1000 USD');await store.getProject(projectId);
-   return store.saveRecord('jobs',{...rest,id:randomUUID(),projectId,sessionId,goal:String(goal||'Task').slice(0,100000),model,maxUSD,mode,status:'queued',createdAt:at()});
+   return store.saveRecord('jobs',{...rest,id:randomUUID(),projectId,sessionId,goal:String(goal||'Task').slice(0,100000),model,maxUSD,mode,allowUnpriced:allowUnpriced===true||rest.allowUnpriced===true,status:'queued',createdAt:at()});
   },
   async reserve(jobId,{id=randomUUID(),amount,model,agentId,local=false}){
    if(!Number.isFinite(amount)||amount<0)throw Error('A finite request reservation is required');
@@ -15,6 +20,8 @@ export function jobs(store){
   async sent(id){return store.transaction(s=>{const r=s.requests.find(r=>r.id===id);if(!r||r.state!=='reserved')throw Error('Request cannot be sent again');r.state='sent';r.sentAt=at();return r;});},
   async settle(id,cost,{rejected=false,notSent=false,reason}={}){
    return store.transaction(s=>{const r=s.requests.find(r=>r.id===id);if(!r)throw Error('Request not found');if(['settled','estimated','rejected','not_sent'].includes(r.state))return r;
+     // A priced reservation settled with no cost means the ceiling could not be checked.
+     if(r.amount>0&&!r.local&&(cost===null||cost===undefined))throw Object.assign(Error('The provider reported no cost for a paid request. Reconcile this request with /usage reconcile <id> <USD> before continuing; the turn ceiling cannot be verified.'),{code:'APEX_COST_UNKNOWN'});
     if(cost!==null&&cost!==undefined&&(!Number.isFinite(cost)||cost<0))throw Error('Invalid billed cost');
     r.state=rejected?'rejected':notSent?'not_sent':cost!=null?'settled':'estimated';r.cost=cost??null;r.reason=reason;r.completedAt=at();const job=s.jobs.find(j=>j.id===r.jobId);if(job&&job.maxUSD!==null&&s.requests.filter(q=>q.jobId===job.id).reduce((n,q)=>n+used(q),0)>job.maxUSD+1e-10)job.status='over_budget';return r;});
   },

@@ -39,8 +39,16 @@ export function createMcpManager(home) {
     const headers={};if(c.authEnv){const key=process.env[c.authEnv]||stored[c.authEnv];if(!key)throw Error('Configure '+c.authEnv+' with /mcp auth '+id);headers.Authorization='Bearer '+key;}
     transport=new StreamableHTTPClientTransport(new URL(c.url),{requestInit:{headers}});
    }
-   try {await client.connect(transport);transport.stderr?.on('data',()=>{});const result=await client.listTools();const identityHash=createHash('sha256').update(JSON.stringify({config:c,credentialBindings:[...(c.envNames||[]),...(c.authEnv?[c.authEnv]:[])].map(n=>[n,createHash('sha256').update(process.env[n]||stored[n]||'').digest('hex')])})).digest('hex');const item={client,config:c,identityHash,tools:clean(result.tools||[])};clients.set(id,item);return item;}
-   catch(e){await client.close().catch(()=>{});throw Error('MCP connection failed: '+clean(String(e.message||e.name)).slice(0,400));}
+   // A crashed server stayed cached as connected: its tools were advertised every turn
+   // and connect() handed back the dead client. Evict on close and respawn on demand.
+   const evict=()=>{const held=clients.get(id);if(held&&held.client===client)clients.delete(id);};
+   try{await client.connect(transport);transport.stderr?.on('data',()=>{});transport.onclose=evict;
+    const result=await client.listTools();
+    // Two replies advertising one tool name leave the model a choice of conflicting
+    // schemas, so refuse the server instead of silently pinning the first definition.
+    const seen=new Set();for(const tool of result.tools||[]){const name=String(tool?.name);if(seen.has(name))throw Error('Duplicate advertised tool name '+name);seen.add(name);}
+    const identityHash=createHash('sha256').update(JSON.stringify({config:c,credentialBindings:[...(c.envNames||[]),...(c.authEnv?[c.authEnv]:[])].map(n=>[n,createHash('sha256').update(process.env[n]||stored[n]||'').digest('hex')])})).digest('hex');const item={client,config:c,identityHash,tools:clean(result.tools||[])};clients.set(id,item);return item;}
+   catch(e){clients.delete(id);await client.close().catch(()=>{});throw Error('MCP connection failed: '+clean(String(e.message||e.name)).slice(0,400));}
   },
   tools(projectId){return [...clients.values()].filter(item=>!projectId||!item.config.projectId||item.config.projectId===projectId).flatMap(item=>item.tools.map(t=>({...t,serverId:item.config.id,serverName:item.config.name,identityHash:item.identityHash})));},
   async refreshTools(id){const item=clients.get(id);if(!item)throw Error('Connect MCP first');const result=await item.client.listTools(undefined,{timeout:5000});item.tools=clean(result.tools||[]);return item.tools;},

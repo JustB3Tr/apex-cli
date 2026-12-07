@@ -26,7 +26,7 @@ export function failureCategory(error){
 export function childEnvironment(input=process.env,{secretNames=[],secretValues=[]}={}){
  // Filtering limits accidental inheritance. It does not confine a host process.
  const names=new Set(secretNames.filter(Boolean).map(k=>k.toLowerCase()));
- return Object.fromEntries(Object.entries(input).filter(([key,value])=>!names.has(key.toLowerCase())&&!/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|COOKIE|AUTH|APEX_HOME|_BASE_URL|DATABASE_URL|CONNECTION_STRING|(?:^|_)DSN$|NODE_OPTIONS|LD_PRELOAD|BASH_ENV/i.test(key)&&!secretValues.some(secret=>secret&&String(value).includes(secret))&&!/\w+:\/\/[^\s/@]+:[^\s/@]+@/.test(String(value))));
+ return Object.fromEntries(Object.entries(input).filter(([key,value])=>!names.has(key.toLowerCase())&&!/KEY|TOKEN|SECRET|PASSPHRASE|PASSWORD|CREDENTIAL|COOKIE|AUTH|APEX_HOME|_BASE_URL|DATABASE_URL|CONNECTION_STRING|(?:^|_)DSN$|NODE_OPTIONS|LD_PRELOAD|BASH_ENV|(?:^|_)PASS$|(?:^|_)PASSFILE$|(?:^|_)PWD$|(?:^|_)PAT$|(?:^|_)WEBHOOK_URL$|^SSHPASS$|^(?:MYSQL|PG|REDIS|MONGO)_[A-Z_]+$/i.test(key)&&!secretValues.some(secret=>secret&&String(value).includes(secret))&&!/(?:^|[\/@])[^\s/@:]+:[^\s/@]+@/.test(String(value))));
 }
 export async function sourceSnapshot(root){try{const snapshot=await attentionSource(root);return {hash:snapshot.hash,fileCount:snapshot.files.length,coverage:'bounded public project files',complete:true};}catch(error){return {hash:null,complete:false,reason:clean(error.message,300)};}}
 export function taskIntelligence(store){

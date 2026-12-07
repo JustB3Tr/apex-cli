@@ -16,8 +16,10 @@ export async function vaultGuard(root,options){
   for(;;){
    let actual;
    try{actual=await realpath(current);}catch(e){if(e.code!=='ENOENT')throw e;const parent=path.dirname(current);if(parent===current)throw Error('Configured vault root cannot be resolved');extra=path.sep+path.basename(current)+extra;current=parent;continue;}
-   const boundary=path.join(actual,extra);
-   return {root:boundary,inside:p=>{const target=path.resolve(p);return target===boundary||target.startsWith(boundary+path.sep);}};
+   // Windows and macOS resolve differently cased spellings to the same directory, so
+   // 'notes/projectvault' reached a vault configured as 'Notes/ProjectVault'.
+   const boundary=path.join(actual,extra),folded=process.platform==='win32'||process.platform==='darwin'?s=>s.toLowerCase():s=>s,text=folded(boundary);
+   return {root:boundary,inside:p=>{const target=folded(path.resolve(p));return target===text||target.startsWith(text+path.sep);}};
   }
 }
 export function refuseVaultPath(guard,p){if(guard&&guard.inside(p))throw Object.assign(Error('Configured vault paths are not available to generic file tools'),{code:'APEX_VAULT_BOUNDARY'});}
@@ -60,12 +62,13 @@ export async function scopedPath(root, target='.', { write=false,allowPrivate=fa
  if (!write && !allowPrivate && (modelPrivate(path.relative(base,resolved))||modelPrivate(path.relative(base,streamOwner(resolved)))||modelPrivate(path.relative(base,canonical))||modelPrivate(path.relative(base,streamOwner(canonical))))) throw Error('Sensitive files are not available to model tools');
   return canonical;
 }
-export async function fileRead(root,target,options={}){const guard=await vaultGuard(root,options),p=await scopedPath(root,target);refuseVaultPath(guard,p);if((await stat(p)).size>200000)throw Error('File exceeds 200KB tool limit');return scrub((await readBoundedFile(p,200000)).toString('utf8'));}
+// Three readers share these bounds. They used to disagree: read_file attached a
+// NUL-containing CSV that read_file_snapshot and read_range both refused, and the
+// composer's @mention path used the loosest of the three.
+export async function readUtf8Text(file,maxBytes=200000){const data=await readBoundedFile(file,maxBytes);if(data.includes(0))throw Error('Choose UTF-8 text');try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch{throw Error('Choose UTF-8 text');}}
+export async function fileRead(root,target,options={}){const guard=await vaultGuard(root,options),p=await scopedPath(root,target);refuseVaultPath(guard,p);if((await stat(p)).size>200000)throw Error('File exceeds 200KB tool limit');return scrub(await readUtf8Text(p,200000));}
 export async function fileReadSnapshot(root,target,options={}){
- const guard=await vaultGuard(root,options),p=await scopedPath(root,target);refuseVaultPath(guard,p);const data=await readBoundedFile(p,200000);
- if(data.includes(0))throw Error('Choose UTF-8 text');
- let content;try{content=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}catch{throw Error('Choose UTF-8 text');}
- content=scrub(content);
+ const guard=await vaultGuard(root,options),p=await scopedPath(root,target);refuseVaultPath(guard,p);const data=await readBoundedFile(p,200000),content=scrub(await readUtf8Text(p,200000));
  const result={path:target,content,sourceSHA256:digest(data),bytes:data.length,truncated:false};
  // Keep the complete structured result inside the runtime's 60k tool envelope,
  // including JSON escaping. The hash always describes the full original bytes.
@@ -83,7 +86,7 @@ export async function fileList(root,target='.',options,vaultOptions) {
 }
 export async function fileReadRange(root,target,{startLine=1,endLine=startLine+119,maxChars=40000,vaultPath}={}){
  if(!Number.isSafeInteger(startLine)||startLine<1||!Number.isSafeInteger(endLine)||endLine<startLine||endLine-startLine>=500||!Number.isSafeInteger(maxChars)||maxChars<1||maxChars>60000)throw Error('Read 1-500 lines and at most 60000 characters');
- const guard=await vaultGuard(root,{vaultPath}),p=await scopedPath(root,target);refuseVaultPath(guard,p);if((await stat(p)).size>2000000)throw Error('File exceeds 2MB ranged-read limit');const data=await readBoundedFile(p,2000000);if(data.includes(0))throw Error('Choose UTF-8 text under 2MB');let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(data);}catch{throw Error('Choose UTF-8 text');}
+ const guard=await vaultGuard(root,{vaultPath}),p=await scopedPath(root,target);refuseVaultPath(guard,p);if((await stat(p)).size>2000000)throw Error('File exceeds 2MB ranged-read limit');const data=await readBoundedFile(p,2000000),text=await readUtf8Text(p,2000000);
  const lines=text.split(/\r\n|\n|\r/),chosen=lines.slice(startLine-1,endLine),content=chosen.join('\n').slice(0,maxChars),actualEnd=chosen.length?startLine+content.split('\n').length-1:startLine-1;
  return {path:target,startLine,endLine:actualEnd,totalLines:lines.length,content:scrub(content),sourceSHA256:digest(data),citation:target+':'+startLine,bytes:data.length,truncated:chosen.join('\n').length>maxChars||endLine<lines.length,lineEndingsNormalized:true};
 }
@@ -149,8 +152,13 @@ const first=after.indexOf(r.oldText);after=after.slice(0,first)+r.newText+after.
 }
  }
   const next=Buffer.from(after);if(next.length>2000000)throw Error('Patched file exceeds 2MB');if(before?.equals(next))return {path:target,changed:false,sourceSHA256:expectedHash};
-  await mkdir(path.dirname(p),{recursive:true});temp=path.join(path.dirname(p),'.'+path.basename(p)+'.apex-patch-'+randomUUID()+'.tmp');await writeFile(temp,next,{flag:'wx',mode:before?(await stat(p)).mode:0o600});
-  if(before!==null){const folder=await scopedPath(base,'.apex/patch-backups/'+randomUUID(),{write:true});await mkdir(folder,{recursive:true});backup=path.join(folder,path.basename(p));await rename(p,backup);captured=true;let capturedHash;try{capturedHash=digest(await readBoundedFile(backup,2000000));}catch{try{await link(backup,p);}catch{}throw Error('Source changed during patch; latest version retained at '+backup);}if(capturedHash!==expectedHash){try{await link(backup,p);}catch{}throw Error('Source changed during patch; latest version retained at '+backup);}}
+  await mkdir(path.dirname(p),{recursive:true});
+  // A colon in the basename turns this staging name into an alternate data stream
+  // on a *new* file, so a refused 'notes.txt:stream' patch left a stray '.notes.txt'.
+  // Refuse that shape up front and stage under a colon-free name.
+  if(/[\x00-\x1f\\/:*?"<>|]/.test(path.basename(p)))throw Error('Choose a file name without control characters or reserved path characters');
+  temp=path.join(path.dirname(p),'.apex-patch-'+digest(p).slice(0,16)+'-'+randomUUID()+'.tmp');await writeFile(temp,next,{flag:'wx',mode:before?(await stat(p)).mode:0o600});
+  if(before!==null){const folder=await scopedPath(base,'.apex/patch-backups/'+randomUUID(),{write:true});await mkdir(folder,{recursive:true});backup=path.join(folder,path.basename(p));await rename(p,backup);captured=true;let capturedHash;try{capturedHash=digest(await readBoundedFile(backup,2000000));}catch{try{await copyFile(backup,p);}catch{}throw Error('Source changed during patch; latest version retained at '+backup);}if(capturedHash!==expectedHash){try{await copyFile(backup,p);}catch{}throw Error('Source changed during patch; latest version retained at '+backup);}}
   try{await link(temp,p);}catch(e){if(captured){try{await copyFile(backup,p);}catch{}}throw Error('Destination changed or exclusive patch installation unavailable; preserved backup: '+(backup||'new file not installed'));}
   return {path:target,changed:true,beforeSHA256:expectedHash,sourceSHA256:digest(next),bytes:next.length,backup:backup||null,policy:'Exact hash + exclusive installation; old version retained. External editors are not OS-locked.'};
  }finally{if(temp)await unlink(temp).catch(()=>{});await lock.close();await unlink(lockPath).catch(()=>{});}

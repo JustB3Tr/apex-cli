@@ -21,6 +21,10 @@ export function inputWindow(text,cursor,capacity){
  return {text:chars.slice(start,end).join(''),cursor:cellWidth(chars.slice(start,cursor).join('')),width:used};
 }
 const clean=text=>stripVTControlCharacters(text).replace(/[\x00-\x1f\x7f-\x9f]/g,' ');
+// A command body keeps its line breaks. Collapsing them made a two-statement
+// command read as one, so the approval prompt showed 'echo done Remove-Item
+// -Recurse' while both statements were about to run.
+const cleanBody=text=>stripVTControlCharacters(String(text)).replace(/\t/g,' ').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g,' ').replace(/\r\n?/g,'\n');
 
 /** Small inline terminal editor. It never starts a browser or hides scrollback. */
 export class TerminalUI extends EventEmitter{

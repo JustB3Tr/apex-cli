@@ -22,8 +22,20 @@ export function document(file,initial,validate=value=>value){
     if(Number.isSafeInteger(owner.pid)&&owner.pid>0&&typeof owner.token==='string'&&/^[a-f0-9-]{36}$/.test(owner.token)&&!alive(owner.pid)){
      // Keep a nonce-specific recovery tombstone. Only one contender may retire
      // this owner, so a delayed contender cannot rename a newer live lock.
-     const recovery=lock+'.recovered-'+owner.token;
-     try{await mkdir(recovery);const current=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(current.token===owner.token){const quarantine=path.join(recovery,'retired');await rename(lock,quarantine);await retire(quarantine);continue;}}
+     const recovery=lock+'.recovered-'+owner.token,claim=path.join(recovery,'claimer.json');
+     try{
+      let mine=false;
+      try{await mkdir(recovery);await writeFile(claim,JSON.stringify({pid:process.pid,at:Date.now()}),{flag:'wx',mode:0o600});mine=true;}
+      catch(error){
+       if(!['EEXIST','ENOENT'].includes(error.code))throw error;
+       // A live contender owns the tombstone while it finishes retiring the previous
+       // owner. An orphaned tombstone belongs to a contender that died, so it is
+       // adopted here instead of leaving the document busy until the deadline.
+       let holder=null;try{holder=JSON.parse(await readFile(claim,'utf8'));}catch{}
+       mine=!(holder&&Number.isSafeInteger(holder.pid)&&holder.pid>0&&alive(holder.pid));
+      }
+      if(mine){const current=JSON.parse(await readFile(path.join(lock,'owner.json'),'utf8'));if(current.token===owner.token){const quarantine=path.join(recovery,'retired');await rename(lock,quarantine);await retire(recovery);continue;}}
+     }
      catch(e){if(!['EEXIST','ENOENT'].includes(e.code))throw e;}
     }
    }catch(e){if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;}
