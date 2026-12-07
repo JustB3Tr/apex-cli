@@ -5,6 +5,7 @@
 - MCP connect approvals hide credential arguments. Git status summaries omit credentials embedded in remote URLs.
 - File mention completion preserves sentence punctuation, and quoted or bracketed mentions attach the same file the composer offers.
 - A usable provider response with an unknown cost keeps the full reservation against the job budget. An interrupted paid request still requires billing reconciliation.
+- A timed-out Windows shell no longer reports that it exited before cleanup when APEX itself killed it; the receipt names the owned tree that was terminated.
 
 # 0.26.1
 
