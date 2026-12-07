@@ -37,7 +37,15 @@ export function extensionCommands(c){const extensions=extensionManager(c.store.h
   if(action==='install'){guard();const entry=arg.includes('/')?await market.cached(arg):market.inspect(arg);if(!entry)throw Error('Search and inspect the registry entry first');const recipe=arg.includes('/')?await market.registryRecipe(arg,{home:c.store.home,project}):catalogRecipe(entry,{home:c.store.home,project});print({publisher:entry.publisher||entry.repository||entry.name,recipe,warning:'Configuration only. Connection may install/start third-party code or contact a service. Listing is not a safety endorsement.'});if(!await c.confirm('Install this MCP configuration?'))throw Error('MCP installation cancelled');print(await c.runtime.addMcp(recipe));return true;}
   guard();if(action==='enable'||action==='disable'){print(await c.runtime.setMcpEnabled(arg,action==='enable'));return true;}
   if(action==='auth'){const config=(await c.runtime.listMcp()).find(m=>m.id===arg);if(!config)throw Error('Unknown server');const values={};for(const key of [...new Set([...(config.envNames||[]),...(config.authEnv?[config.authEnv]:[])])]){const value=await c.secret(key+' (hidden; leave blank to keep):');if(value)values[key]=value;}print(await c.runtime.setMcpAuth(arg,values));return true;}
-  const [id,more]=split(arg),[prompt,args]=split(more);print(await c.runtime.mcpAction({id,action,uri:more,name:prompt,args:args?JSON.parse(args):{},sessionId:c.session().id}));return true;
+  const [id,more]=split(arg);
+  const request={id,action,sessionId:c.session().id};
+  if(action==='read')request.uri=more;
+  if(action==='get-prompt'){
+   const [name,args]=split(more);
+   request.name=name;
+   request.args=args?JSON.parse(args):{};
+  }
+  print(await c.runtime.mcpAction(request));return true;
  }
  if(name==='/plugin'){
   if(action==='marketplace'){const [op,value]=split(arg);if(op==='list'||!op)print(await extensions.markets());else{guard();if(op==='add')print(await extensions.addMarket(value));else if(op==='update')print(await extensions.refreshMarket(value));else if(op==='remove')print(await extensions.removeMarket(value));else throw Error('Use marketplace add/list/update/remove');}return true;}

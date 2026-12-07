@@ -2,9 +2,43 @@ import {validateBaseURL} from './providers.js';
 import {document} from '../document.js';
 import {roomSecrets} from '../room-secrets.js';
 import {scrub} from '../safe-content.js';
-import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
+const RESOURCE_OUTPUT_LIMIT=256*1024;
+const SECRET_FLAG=/^--(?:api[-_]?key|(?:access[-_]?|auth[-_]?)?token|secret|password)(?==|$)/i;
+
+// The approval card is read by a person and kept in the transcript, so the
+// command line is shown with credential values removed.
+export function approvalView(config){
+ const args=Array.isArray(config.args)?config.args.map(String):[];
+ const visible=args.map((value,index)=>{
+  const previous=args[index-1];
+  if(previous&&SECRET_FLAG.test(previous)&&!previous.includes('='))return '[REDACTED]';
+  if(SECRET_FLAG.test(value)&&value.includes('='))return value.slice(0,value.indexOf('=')+1)+'[REDACTED]';
+  return scrub(value);
+ });
+ const view={...config,args:visible};
+ for(const key of ['name','command','cwd','url'])if(typeof view[key]==='string')view[key]=scrub(view[key]);
+ view.redacted=visible.some((value,index)=>value!==args[index])||['name','command','cwd','url'].some(key=>view[key]!==config[key]);
+ return view;
+}
+
+export function resourceURI(value){
+ const uri=typeof value==='string'?value.trim():'';
+ if(!uri)throw Error('Enter a resource URI from /mcp resources');
+ if(/[\s\u0000-\u001f\u007f]/.test(uri))throw Error('Resource URI contains whitespace or control characters. Copy it from /mcp resources');
+ return uri;
+}
+
+function advertisedTools(result){
+ const tools=result.tools||[],seen=new Set();
+ for(const {name} of tools){
+  if(seen.has(name))throw Error('Duplicate advertised tool name '+name);
+  seen.add(name);
+ }
+ return tools;
+}
+
 export function createMcpManager(home) {
  const file=path.join(home,'mcp.json'),clients=new Map(),secretValues=new Set();
  const clean=value=>JSON.parse(JSON.stringify(value,(_key,v)=>{if(typeof v!=='string')return v;let text=scrub(v);for(const secret of secretValues)text=text.split(secret).join('[REDACTED]');return text;}));
@@ -41,20 +75,25 @@ export function createMcpManager(home) {
    }
    // A crashed server stayed cached as connected: its tools were advertised every turn
    // and connect() handed back the dead client. Evict on close and respawn on demand.
-   const evict=()=>{const held=clients.get(id);if(held&&held.client===client)clients.delete(id);};
-   try{await client.connect(transport);transport.stderr?.on('data',()=>{});transport.onclose=evict;
-    const result=await client.listTools();
-    // Two replies advertising one tool name leave the model a choice of conflicting
-    // schemas, so refuse the server instead of silently pinning the first definition.
-    const seen=new Set();for(const tool of result.tools||[]){const name=String(tool?.name);if(seen.has(name))throw Error('Duplicate advertised tool name '+name);seen.add(name);}
-    const identityHash=createHash('sha256').update(JSON.stringify({config:c,credentialBindings:[...(c.envNames||[]),...(c.authEnv?[c.authEnv]:[])].map(n=>[n,createHash('sha256').update(process.env[n]||stored[n]||'').digest('hex')])})).digest('hex');const item={client,config:c,identityHash,tools:clean(result.tools||[])};clients.set(id,item);return item;}
-   catch(e){clients.delete(id);await client.close().catch(()=>{});throw Error('MCP connection failed: '+clean(String(e.message||e.name)).slice(0,400));}
+   client.onclose=()=>{if(clients.get(id)?.client===client)clients.delete(id);};
+   try{await client.connect(transport);transport.stderr?.on('data',()=>{});
+    const tools=clean(advertisedTools(await client.listTools()));
+    if(!client.transport)throw Error('MCP server closed during connection');
+    const identityHash=createHash('sha256').update(JSON.stringify({config:c,credentialBindings:[...(c.envNames||[]),...(c.authEnv?[c.authEnv]:[])].map(n=>[n,createHash('sha256').update(process.env[n]||stored[n]||'').digest('hex')])})).digest('hex');const item={client,config:c,identityHash,tools};clients.set(id,item);return item;}
+   catch(e){await client.close().catch(()=>{});throw Error('MCP connection failed: '+clean(String(e.message||e.name)).slice(0,400));}
   },
   tools(projectId){return [...clients.values()].filter(item=>!projectId||!item.config.projectId||item.config.projectId===projectId).flatMap(item=>item.tools.map(t=>({...t,serverId:item.config.id,serverName:item.config.name,identityHash:item.identityHash})));},
-  async refreshTools(id){const item=clients.get(id);if(!item)throw Error('Connect MCP first');const result=await item.client.listTools(undefined,{timeout:5000});item.tools=clean(result.tools||[]);return item.tools;},
+  async refreshTools(id){const item=clients.get(id);if(!item)throw Error('Connect MCP first');item.tools=await safeCall(async()=>advertisedTools(await item.client.listTools(undefined,{timeout:5000})));return item.tools;},
   async call(id,name,args){const item=clients.get(id);if(!item)throw Error('Connect MCP server first');return safeCall(()=>item.client.callTool({name,arguments:args},undefined,{timeout:30000}));},
   async resources(id){const item=clients.get(id);if(!item)throw Error('Connect MCP first');return safeCall(()=>item.client.listResources());},
-  async readResource(id,uri){const item=clients.get(id);if(!item)throw Error('Connect MCP first');return safeCall(()=>item.client.readResource({uri}));},
+  async readResource(id,uri){
+   const target=resourceURI(uri),item=clients.get(id);
+   if(!item)throw Error('Connect MCP first');
+   const result=await safeCall(()=>item.client.readResource({uri:target},{timeout:30000}));
+   const json=JSON.stringify(result),bytes=Buffer.byteLength(json);
+   if(bytes<=RESOURCE_OUTPUT_LIMIT)return result;
+   return {truncated:true,bytes,preview:json.slice(0,2048)};
+  },
   async prompts(id){const item=clients.get(id);if(!item)throw Error('Connect MCP first');return safeCall(()=>item.client.listPrompts());},
   async getPrompt(id,name,args={}){const item=clients.get(id);if(!item)throw Error('Connect MCP first');return safeCall(()=>item.client.getPrompt({name,arguments:args}));},
   async sync(){const rows=await configs();for(const [id,item] of clients)if(!rows.some(c=>c.id===id&&c.enabled!==false&&JSON.stringify(c)===JSON.stringify(item.config))){await item.client.close();clients.delete(id);}},

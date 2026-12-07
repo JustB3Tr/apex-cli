@@ -74,6 +74,14 @@ test('read-only Git inspection and memory retrieval do not execute configured cl
  await child(`import {execFileSync} from 'node:child_process';execFileSync('git',['-C',${JSON.stringify(project)},'status','--porcelain']);`);await access(marker);
 }));
 
+test('a status report never echoes credentials stored in the origin URL',()=>scratch(async root=>{
+ const project=path.join(root,'project');await mkdir(project);await initRepo(project);
+ const seeded='https://user:ghp_'+'A'.repeat(36)+'@github.com/o/r.git';
+ await git(project,['remote','add','origin',seeded]);
+ const info=await repoInfo(project);
+ assert.equal(info.remote,'https://github.com/o/r.git','the userinfo reached the status report');
+ assert.equal(JSON.stringify(info).includes('ghp_'),false,'a token survived somewhere in the report');
+}));
 test('push sends an existing local commit even when worktree has nothing to save',()=>scratch(async root=>{
  const remote=path.join(root,'origin.git'),project=path.join(root,'project');await mkdir(project);await git(root,['init','--bare','--initial-branch=main',remote]);await initRepo(project);await writeFile(path.join(project,'app.txt'),'one');await saveRepo(project,'saved earlier');await connectRepo(project,remote);
  const result=await saveRepo(project,'push existing',{push:true});assert.equal(result.saved,false);assert.equal(result.pushed,true);assert.equal((await git(remote,['rev-parse','HEAD'])).stdout,(await repoInfo(project)).head);

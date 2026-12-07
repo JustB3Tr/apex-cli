@@ -21,6 +21,10 @@ test('completing a mention replaces only that token and leaves the sentence alon
  assert.deepEqual(completeMention('explain @cli/ter',16,'@cli/terminal.js'),{text:'explain @cli/terminal.js ',cursor:25});
  assert.deepEqual(completeMention('see @cl rest',7,'@cli/main.js'),{text:'see @cli/main.js rest',cursor:16});
  assert.deepEqual(completeMention('no mention',10,'@a.js'),{text:'no mention',cursor:10});
+ // A sentence-ending period typed after the mention stays in the sentence.
+ assert.deepEqual(completeMention('see @cli/ma.',14,'@cli/main.js'),{text:'see @cli/main.js.',cursor:16});
+ assert.deepEqual(completeMention('is it @a.js?!',14,'@a.js'),{text:'is it @a.js?!',cursor:11});
+ assert.deepEqual(completeMention('see "@cli/ma"',12,'@cli/main.js'),{text:'see "@cli/main.js"',cursor:17});
 });
 
 test('ranking prefers a filename over a path and a shallow file over a deep one',()=>{
@@ -40,6 +44,8 @@ test('ranking prefers a filename over a path and a shallow file over a deep one'
 test('mention tokens are unique and survive trailing punctuation',()=>{
  assert.deepEqual(mentionTokens('see @cli/main.js. and @src/a.js, also @cli/main.js again'),['cli/main.js','src/a.js']);
  assert.deepEqual(mentionTokens('no mention here'),[]);
+ // A mention inside brackets or quotes is the same file the caret offered.
+ assert.deepEqual(mentionTokens('see [@cli/main.js] and "@src/a.js" and `@x/y.js`'),['cli/main.js','src/a.js','x/y.js']);
 });
 
 test('discovery skips dependencies, build output and the audit trail',async()=>scratch(async root=>{

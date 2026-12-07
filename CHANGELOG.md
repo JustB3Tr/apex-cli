@@ -1,3 +1,11 @@
+# 0.26.2
+
+- MCP resource reads validate URIs before asking for approval, accept encoded spaces, and show a short preview when the response exceeds 256 KiB.
+- MCP connections release pending requests when a server disconnects. Tool listings reject duplicate names on connect and refresh.
+- MCP connect approvals hide credential arguments. Git status summaries omit credentials embedded in remote URLs.
+- File mention completion preserves sentence punctuation, and quoted or bracketed mentions attach the same file the composer offers.
+- A usable provider response with an unknown cost keeps the full reservation against the job budget. An interrupted paid request still requires billing reconciliation.
+
 # 0.26.1
 
 - **A symlinked draft in the Outbox is skipped again.** `importOutbox` classified the entry by resolving it first, so the check for a symbolic link never saw one and a private note reached through `Outbox/link.md` was copied into the vault. The entry is classified where it sits, and the resolved path is only used to read it afterwards.

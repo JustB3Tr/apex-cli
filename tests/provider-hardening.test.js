@@ -65,11 +65,11 @@ test('a provider that omits cost settles as unknown yet the turn still completes
  try{const result=await chat(f);
   assert.equal(posts,2,result.error||'stopped before the second request');
   assert.equal(result.content,'Verified listing.','a working provider is not reported as stopped');
-  assert.equal(posts,2,'the tool result was sent back to the provider');
   const state=await f.store.record('jobs',result.jobId);
-  assert.notEqual(state.status,'needs_attention','the job is not parked on a settled cost');
-  const [request]=await f.store.records('requests',{jobId:result.jobId});
-  assert.equal(request.state,'unknown','the unnamed cost is left for /usage reconcile');
+  assert.equal(state.status,'complete');
+  const requests=await f.store.records('requests',{jobId:result.jobId});
+  assert.deepEqual(requests.map(request=>request.state),['unknown','unknown']);
+  assert.ok(requests.every(request=>request.amount>0&&request.cost==null));
  }finally{await f.runtime.close();f.restore();await rm(f.home,{recursive:true,force:true});}
 });
 

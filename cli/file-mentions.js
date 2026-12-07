@@ -5,7 +5,7 @@
 // and complete mentions synchronously on every keystroke. Discovery and reading
 // live in mention-context.js.
 
-const TRAILING=/[.,;:!?)\]}]+$/;
+const TRAILING=/[.,;:!?)\]}'"`]+$/;
 // A mention ends at whitespace or a closing bracket, so completing inside
 // "(see @cli/ma)" keeps the bracket where the writer put it.
 const STOP=/[\s)\]}>,;]/;
@@ -46,7 +46,11 @@ export function completeMention(text,cursor,value){
  // Windows separators are how half the world types a path; the message uses
  // forward slashes so the same mention resolves everywhere.
  const path=String(value).replaceAll('\\','/');
- const rest=source.slice(active.end),pad=rest===''?' ':'';
+ // Keep the surrounding punctuation that the sent-message parser treats as
+ // separate from the filename.
+ const suffix=TRAILING.exec(source.slice(active.start+1,active.end))?.[0]||'';
+ const end=active.end-suffix.length;
+ const rest=source.slice(end),pad=rest===''?' ':'';
  const next=source.slice(0,active.start)+path+pad+rest;
  return {text:next,cursor:active.start+path.length+pad.length};
 }
@@ -83,7 +87,9 @@ export function rankMentions(files,query,{limit=6}={}){
 // punctuation is stripped so `see @cli/main.js.` still names the file.
 export function mentionTokens(text){
  const out=[],seen=new Set();
- for(const match of String(text??'').matchAll(/(^|[\s(])@([^\s@]+)/g)){
+ // The same leading separator rule the caret uses, so a mention offered after
+ // '[' or '"' is also the one the sent message attaches.
+ for(const match of String(text??'').matchAll(/(^|[^A-Za-z0-9_@/.:-])@([^\s@]+)/g)){
   const name=match[2].replace(TRAILING,'').replaceAll('\\','/');
   if(!name||seen.has(name))continue;
   seen.add(name);out.push(name);

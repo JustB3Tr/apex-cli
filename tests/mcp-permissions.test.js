@@ -21,6 +21,18 @@ test('canonical MCP arguments are order independent but strict about JSON values
  for(const bad of [{n:Infinity},{n:NaN},{n:undefined},{n:-0},{date:new Date()},{fn:()=>{}},{n:1n}])assert.throws(()=>canonicalMcpJSON(bad));const cyclic={};cyclic.a=cyclic;assert.throws(()=>canonicalMcpJSON(cyclic),/acyclic/);assert.throws(()=>mcpArgumentsHash([]),/JSON object/);assert.throws(()=>canonicalMcpJSON({v:'x'.repeat(70000)}),/byte limit/);let deep={};for(let i=0;i<45;i++)deep={deep};assert.throws(()=>canonicalMcpJSON(deep),/structural/);
 });
 
+test('the connect approval shows a redacted command line instead of a stored token',async()=>{
+ const {approvalView}=await import('../server/runtime/mcp.js');
+ const token='ghp_'+'A'.repeat(36);
+ const config={id:'s',name:'GitHub MCP',type:'stdio',command:'gh-mcp',args:['--token='+token,'serve','--password','fixture value'],envNames:['GITHUB_TOKEN']};
+ const view=approvalView(config);
+ assert.equal(JSON.stringify(view).includes(token),false,'the token reached the approval payload');
+ assert.equal(view.args[1],'serve','the visible arguments are otherwise unchanged');
+ assert.deepEqual(view.args.slice(2),['--password','[REDACTED]']);
+ assert.equal(view.redacted,true);
+ assert.equal(view.envNames[0],'GITHUB_TOKEN');
+ assert.equal(approvalView({args:['serve']}).redacted,false);
+});
 test('exact grants pin project, tool, server route/configuration, schema and canonical arguments',()=>scratch(async home=>{
  const api=apiFor(home),row=await grant(api,{uses:3});assert.equal(row.remainingUses,3);
  const mismatches=[{projectId:'project-two'},{toolId:'other-tool'},{identityHash:digest('new-route')},{inputSchema:{...schema,description:'schema changed'}},{args:{path:'src/other.js'}},{args:{path:'src/app.js',extra:true}},{mode:'plan'},{mode:'auto'}];
