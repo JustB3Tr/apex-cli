@@ -1,3 +1,6 @@
+# 0.26.1
+
+- **A symlinked draft in the Outbox is skipped again.** `importOutbox` classified the entry by resolving it first, so the check for a symbolic link never saw one and a private note reached through `Outbox/link.md` was copied into the vault. The entry is classified where it sits, and the resolved path is only used to read it afterwards.
 # 0.26.0
 
 - **A turn whose provider quoted no cost no longer fails after one request.** The request was settled as `unknown`, which parked the job as `needs_attention`; the next attempt in the same turn asked to reserve against a parked job and a working setup was reported as `APEX stopped: Job is needs_attention`. The hold still stays on the ledger for `/usage reconcile`; the job now returns to `running` once that request has settled, so the tool result is sent back and the turn completes.

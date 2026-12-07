@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,rm,realpath} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {withinOwnership,filePatch,scopedPath} from '../server/runtime/files.js';
@@ -21,7 +21,9 @@ test('withinOwnership normalizes dot segments, backslashes and windows case',()=
 test('a pre-existing patch lock is reported instead of corrupting the file',()=>scratch(async root=>{
  await mkdir(path.join(root,'.apex','file-locks'),{recursive:true});
  const file=path.join(root,'note.md');await writeFile(file,'original\n');
- const lockPath=path.join(root,'.apex','file-locks',digest(file)+'.lock');
+ // The lock is keyed by the resolved path, and a CI temp folder can be a short or
+ // differently cased spelling of the same file.
+ const lockPath=path.join(root,'.apex','file-locks',digest(await realpath(file))+'.lock');
  await writeFile(lockPath,JSON.stringify({pid:1,path:'note.md'}));
  await assert.rejects(()=>filePatch(root,'note.md',{expectedHash:digest('original\n'),content:'changed'}),/owns this file|lock/i);
  assert.equal(await (await import('node:fs/promises')).readFile(file,'utf8'),'original\n','file changed despite lock');
